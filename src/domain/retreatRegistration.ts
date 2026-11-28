@@ -77,16 +77,6 @@ export function validateExtraAnswers(
   }
 }
 
-export function assertMemberOrgMatches(
-  memberOrgUnitId: string,
-  retreatOrgUnitId: string | null,
-): void {
-  if (retreatOrgUnitId == null) return
-  if (memberOrgUnitId !== retreatOrgUnitId) {
-    throw new DomainError('FORBIDDEN', 'Member org unit does not match retreat org unit')
-  }
-}
-
 export function normalizeRejectionReason(
   raw: string | null | undefined,
 ): string | null {

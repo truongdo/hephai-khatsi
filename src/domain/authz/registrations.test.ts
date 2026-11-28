@@ -31,6 +31,7 @@ const APPROVE = {
   updatedAt: '2026-01-02T00:00:00.000Z',
 }
 
+const ownRetreat = retreatDraft({ id: RETREAT_ID })
 const ownOrg = registrationDraft()
 const otherOrg = registrationDraft({ retreatId: 'r-gd-ii', orgUnitId: 'gd-ii' })
 
@@ -62,17 +63,18 @@ describe('retreatRegistrations', () => {
   })
 
   it('allows he_phai_admin to approve own-org registration', () => {
-    expect(canReviewRegistration(hePhaiAdmin, ownOrg, patch(ownOrg, { ...APPROVE, approvedBy: 'hp-admin' }))).toBe(true)
+    expect(canReviewRegistration(hePhaiAdmin, ownRetreat, ownOrg, patch(ownOrg, { ...APPROVE, approvedBy: 'hp-admin' }))).toBe(true)
   })
 
   it('allows giao_doan_admin to approve and reject own-org registration', () => {
     const approve = registrationDraft({ memberId: 'gd-i_tang_approve' })
-    expect(canReviewRegistration(gdAdmin, approve, patch(approve, { ...APPROVE, approvedBy: 'gd-admin' }))).toBe(true)
+    expect(canReviewRegistration(gdAdmin, ownRetreat, approve, patch(approve, { ...APPROVE, approvedBy: 'gd-admin' }))).toBe(true)
 
     const rejectNoReason = registrationDraft({ memberId: 'gd-i_tang_reject_no_reason' })
     expect(
       canReviewRegistration(
         gdAdmin,
+        ownRetreat,
         rejectNoReason,
         patch(rejectNoReason, { ...APPROVE, status: 'rejected', approvedBy: 'gd-admin' }),
       ),
@@ -82,6 +84,7 @@ describe('retreatRegistrations', () => {
     expect(
       canReviewRegistration(
         gdAdmin,
+        ownRetreat,
         rejectWithReason,
         patch(rejectWithReason, {
           ...APPROVE,
@@ -95,11 +98,12 @@ describe('retreatRegistrations', () => {
 
   it('denies an approval with a rejection reason or an empty rejection reason', () => {
     expect(
-      canReviewRegistration(gdAdmin, ownOrg, patch(ownOrg, { ...APPROVE, approvedBy: 'gd-admin', rejectionReason: 'x' })),
+      canReviewRegistration(gdAdmin, ownRetreat, ownOrg, patch(ownOrg, { ...APPROVE, approvedBy: 'gd-admin', rejectionReason: 'x' })),
     ).toBe(false)
     expect(
       canReviewRegistration(
         gdAdmin,
+        ownRetreat,
         ownOrg,
         patch(ownOrg, { ...APPROVE, status: 'rejected', approvedBy: 'gd-admin', rejectionReason: '' }),
       ),
@@ -107,41 +111,60 @@ describe('retreatRegistrations', () => {
   })
 
   it('denies a review stamped with another uid', () => {
-    expect(canReviewRegistration(gdAdmin, ownOrg, patch(ownOrg, { ...APPROVE, approvedBy: 'someone-else' }))).toBe(false)
+    expect(canReviewRegistration(gdAdmin, ownRetreat, ownOrg, patch(ownOrg, { ...APPROVE, approvedBy: 'someone-else' }))).toBe(false)
   })
 
   it('denies anonymous update of registration status', () => {
-    expect(canReviewRegistration(anon, ownOrg, patch(ownOrg, { ...APPROVE, approvedBy: 'anon' }))).toBe(false)
+    expect(canReviewRegistration(anon, ownRetreat, ownOrg, patch(ownOrg, { ...APPROVE, approvedBy: 'anon' }))).toBe(false)
   })
 
   it('denies giao_doan_admin cross-org registration update', () => {
-    expect(canReviewRegistration(gdAdmin, otherOrg, patch(otherOrg, { ...APPROVE, approvedBy: 'gd-admin' }))).toBe(false)
+    expect(canReviewRegistration(gdAdmin, ownRetreat, otherOrg, patch(otherOrg, { ...APPROVE, approvedBy: 'gd-admin' }))).toBe(false)
   })
 
-  it('denies update when registration is already approved', () => {
+  describe('review transitions (R15)', () => {
     const approved = registrationDraft({
       status: 'approved',
       approvedBy: 'admin-uid',
       approvedAt: '2026-01-02T00:00:00.000Z',
     })
-    const after = patch(approved, {
-      status: 'rejected',
-      approvedBy: 'admin-uid',
-      approvedAt: '2026-01-03T00:00:00.000Z',
-      rejectionReason: 'Too late',
-      updatedAt: '2026-01-03T00:00:00.000Z',
+    const reject = { status: 'rejected', approvedBy: 'hp-admin', approvedAt: '2026-01-03T00:00:00.000Z', rejectionReason: 'Too late', updatedAt: '2026-01-03T00:00:00.000Z' }
+    const RESET = { status: 'pending', approvedBy: null, approvedAt: null, rejectionReason: null, updatedAt: '2026-01-03T00:00:00.000Z' }
+
+    it('allows switching between approved and rejected', () => {
+      expect(canReviewRegistration(hePhaiAdmin, ownRetreat, approved, patch(approved, reject))).toBe(true)
+      const rejected = patch(approved, reject)
+      expect(
+        canReviewRegistration(hePhaiAdmin, ownRetreat, rejected, patch(rejected, { ...APPROVE, approvedBy: 'hp-admin', approvedAt: '2026-01-04T00:00:00.000Z' })),
+      ).toBe(true)
     })
-    expect(canReviewRegistration(legacyAdmin, approved, after)).toBe(false)
+
+    it('allows resetting an approved or rejected registration to pending, with no reviewer or reason', () => {
+      expect(canReviewRegistration(gdAdmin, ownRetreat, approved, patch(approved, RESET))).toBe(true)
+      expect(canReviewRegistration(gdAdmin, ownRetreat, patch(approved, reject), patch(approved, RESET))).toBe(true)
+      expect(canReviewRegistration(gdAdmin, ownRetreat, approved, patch(approved, { ...RESET, approvedBy: 'gd-admin' }))).toBe(false)
+      expect(canReviewRegistration(gdAdmin, ownRetreat, approved, patch(approved, { ...RESET, rejectionReason: 'x' }))).toBe(false)
+    })
+
+    it('denies reviewing a cancelled registration', () => {
+      const cancelled = registrationDraft({ status: 'cancelled', cancelledBy: 'x', cancelledAt: '2026-01-02T00:00:00.000Z' })
+      expect(canReviewRegistration(legacyAdmin, ownRetreat, cancelled, patch(cancelled, { ...APPROVE, approvedBy: 'admin-uid' }))).toBe(false)
+      expect(canReviewRegistration(legacyAdmin, ownRetreat, cancelled, patch(cancelled, RESET))).toBe(false)
+    })
+
+    it('denies a giáo đoàn admin on another giáo đoàn retreat', () => {
+      expect(canReviewRegistration(gdAdmin, retreatDraft({ orgUnitId: 'gd-ii' }), ownOrg, patch(ownOrg, { ...APPROVE, approvedBy: 'gd-admin' }))).toBe(false)
+    })
   })
 
   it('denies changing memberId alongside status review', () => {
     const after = patch(ownOrg, { ...APPROVE, approvedBy: 'admin-uid', memberId: 'gd-i_tang_different' })
-    expect(canReviewRegistration(legacyAdmin, ownOrg, after)).toBe(false)
+    expect(canReviewRegistration(legacyAdmin, ownRetreat, ownOrg, after)).toBe(false)
   })
 
   it('denies changing extra answers alongside status review', () => {
     const after = patch(ownOrg, { ...APPROVE, approvedBy: 'admin-uid', extraAnswers: { a: 'b' } })
-    expect(canReviewRegistration(legacyAdmin, ownOrg, after)).toBe(false)
+    expect(canReviewRegistration(legacyAdmin, ownRetreat, ownOrg, after)).toBe(false)
   })
 
   it('allows giao_doan_admin proxy create in own org', () => {
@@ -183,7 +206,7 @@ it('denies a review that also sets participation, room or cancellation', () => {
     { cancelledBy: 'admin-uid' },
     { cancelledAt: '2026-01-02T00:00:00.000Z' },
   ]) {
-    expect(canReviewRegistration(legacyAdmin, ownOrg, patch(ownOrg, { ...APPROVE, approvedBy: 'admin-uid', ...changes }))).toBe(false)
+    expect(canReviewRegistration(legacyAdmin, ownRetreat, ownOrg, patch(ownOrg, { ...APPROVE, approvedBy: 'admin-uid', ...changes }))).toBe(false)
   }
 })
 

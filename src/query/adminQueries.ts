@@ -5,7 +5,6 @@ import type { Member, RecordStatus, SanghaType, Temple } from '#/domain/types'
 import { memberRepo } from '#/repositories/memberRepo'
 import { memberStatsRepo } from '#/repositories/memberStatsRepo'
 import { listOrgUnits } from '#/repositories/orgUnitRepo'
-import { retreatRegistrationRepo } from '#/repositories/retreatRegistrationRepo'
 import { retreatRepo } from '#/repositories/retreatRepo'
 import { templeRepo } from '#/repositories/templeRepo'
 import { templeStatsRepo } from '#/repositories/templeStatsRepo'
@@ -128,14 +127,6 @@ export function retreatQuery(id: string) {
       if (!retreat) throw new DomainError('NOT_FOUND', 'Retreat not found')
       return retreat
     },
-    retry: 3,
-  })
-}
-
-export function retreatRegistrationsQuery(retreatId: string) {
-  return queryOptions({
-    queryKey: adminKeys.retreatRegistrations(retreatId),
-    queryFn: () => retreatRegistrationRepo.listByRetreat({ retreatId }),
     retry: 3,
   })
 }

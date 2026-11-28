@@ -1,79 +1,44 @@
-import {
-  canAccessOrgUnit,
-  canManageRetreats,
-  type AuthClaims,
-} from '#/domain/authClaims'
+import { canManageRetreats, type AuthClaims } from '#/domain/authClaims'
 import { DomainError } from '#/domain/errors'
 import {
-  assertRegistrationPending,
   normalizeRejectionReason,
+  type RetreatRegistration,
 } from '#/domain/retreatRegistration'
-import { retreatRepo, type RetreatStore } from '#/repositories/retreatRepo'
 import {
   retreatRegistrationRepo,
+  type RegistrationReviewStatus,
   type RetreatRegistrationStore,
 } from '#/repositories/retreatRegistrationRepo'
 
-export type ReviewDecision = 'approved' | 'rejected'
-
 export type ReviewRetreatRegistrationsInput = {
   claims: AuthClaims
-  reviewerUid: string
-  retreatId: string
   ids: string[]
-  decision: ReviewDecision
+  /** `pending` resets a decision (R15). */
+  status: RegistrationReviewStatus
   rejectionReason?: string | null
-  nowIso?: string
 }
 
+/**
+ * Approves, rejects or resets registrations in one request. Which org parts
+ * the caller may review and whether their list is already sent are the
+ * Worker's call (`FORBIDDEN` / `INVALID_STATUS`); the updated records come back.
+ */
 export async function reviewRetreatRegistrations(
   input: ReviewRetreatRegistrationsInput,
-  deps?: {
-    retreatStore?: Pick<RetreatStore, 'getById'>
-    registrationStore?: Pick<RetreatRegistrationStore, 'getById' | 'updateReview'>
-  },
-): Promise<void> {
+  deps: { registrationStore?: Pick<RetreatRegistrationStore, 'review'> } = {},
+): Promise<RetreatRegistration[]> {
   if (input.ids.length === 0) {
     throw new DomainError('INVALID_INPUT', 'No registration ids provided')
   }
-
   if (!canManageRetreats(input.claims)) {
     throw new DomainError('FORBIDDEN', 'Cannot manage retreats')
   }
 
-  const retreatStore = deps?.retreatStore ?? retreatRepo
-  const registrationStore = deps?.registrationStore ?? retreatRegistrationRepo
-
-  const retreat = await retreatStore.getById(input.retreatId)
-  if (!retreat) {
-    throw new DomainError('NOT_FOUND', 'Retreat not found')
-  }
-  if (!canAccessOrgUnit(input.claims, retreat.orgUnitId)) {
-    throw new DomainError('FORBIDDEN', 'Cannot access retreat in other org unit')
-  }
-
-  for (const id of input.ids) {
-    const reg = await registrationStore.getById(id)
-    if (!reg) {
-      throw new DomainError('NOT_FOUND', 'Registration not found')
-    }
-    if (reg.retreatId !== input.retreatId) {
-      throw new DomainError('INVALID_INPUT', 'Registration does not belong to retreat')
-    }
-    assertRegistrationPending(reg.status)
-  }
-
-  const nowIso = input.nowIso ?? new Date().toISOString()
-  const patch = {
-    status: input.decision,
-    approvedBy: input.reviewerUid,
-    approvedAt: nowIso,
-    updatedAt: nowIso,
+  const registrationStore = deps.registrationStore ?? retreatRegistrationRepo
+  return registrationStore.review({
+    ids: input.ids,
+    status: input.status,
     rejectionReason:
-      input.decision === 'approved'
-        ? null
-        : normalizeRejectionReason(input.rejectionReason),
-  }
-
-  await registrationStore.updateReview(input.ids, patch)
+      input.status === 'rejected' ? normalizeRejectionReason(input.rejectionReason) : null,
+  })
 }
