@@ -1,15 +1,26 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Stack, Title } from '@mantine/core'
+import { useQuery } from '@tanstack/react-query'
+import { RetreatPortalOpenList } from '#/components/registration/RetreatPortalOpenList'
 import { m } from '#/paraglide/messages'
+import { openRetreatsQuery } from '#/query/publicRetreatQueries'
 
 export const Route = createFileRoute('/k/')({
-  component: KIndexPlaceholder,
+  component: KIndexRoute,
 })
 
-function KIndexPlaceholder() {
+function KIndexRoute() {
+  const navigate = Route.useNavigate()
+  const openQuery = useQuery(openRetreatsQuery())
+
   return (
-    <Stack maw={480} mx="auto" p="xl" gap="sm">
-      <Title order={3}>{m.retreat_placeholder_coming_soon()}</Title>
-    </Stack>
+    <RetreatPortalOpenList
+      items={openQuery.data ?? []}
+      loading={openQuery.isPending}
+      error={openQuery.isError ? m.retreat_portal_error_generic() : null}
+      onRegister={(retreatId) =>
+        void navigate({ to: '/k/verify', search: { retreatId } })
+      }
+      onLookupMine={() => void navigate({ to: '/k/verify', search: { next: 'cua-toi' } })}
+    />
   )
 }

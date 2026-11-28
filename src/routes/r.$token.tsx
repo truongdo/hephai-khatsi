@@ -62,7 +62,7 @@ function RegistrationLayoutRoute() {
     )
   }
 
-  if (!invite.retreatId || !invite.orgUnitId) {
+  if (!invite.retreatId) {
     return (
       <FillerPageFrame>
         <Alert color="red">
