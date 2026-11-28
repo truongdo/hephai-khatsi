@@ -168,7 +168,7 @@ const ACTIONS = {
       approvedAt: '2026-01-02T00:00:00.000Z',
       updatedAt: '2026-01-02T00:00:00.000Z',
     })
-    return canReviewRegistration(c, before, after)
+    return canReviewRegistration(c, retreatDraft(), before, after)
   },
 } satisfies Record<string, (caller: Caller, inviteExists: InviteExists) => boolean>
 

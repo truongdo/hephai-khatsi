@@ -9,7 +9,6 @@ import {
   DEFAULT_RETREAT_DOI_TUONG,
   type RetreatWritableFields,
 } from '#/domain/retreat'
-import type { RetreatRegistration } from '#/domain/retreatRegistration'
 import { createD1ListAuditLogs } from '#/repositories/d1/auditLogRepo'
 import { createD1InviteRepo } from '#/repositories/d1/inviteRepo'
 import { createD1MemberRepo } from '#/repositories/d1/memberRepo'
@@ -314,31 +313,29 @@ describe('retreats and registrations', () => {
       cccd: '012345678901',
       patch: {},
     })
-    signInAs(null)
-    const registration = {
-      id: `${retreat.id}_${member.id}`,
+    const registration = await registrationRepo.create({
       retreatId: retreat.id,
       memberId: member.id,
-      registeredVia: 'self',
       extraAnswers: {},
-    } as RetreatRegistration
-    await registrationRepo.create(registration)
+    })
+    expect(registration).toMatchObject({ status: 'pending', registeredVia: 'proxy', registeredBy: 'gd-admin' })
     expect(await registrationRepo.getById(registration.id)).toMatchObject({ status: 'pending' })
 
-    signInAs('gd-admin')
-    expect((await registrationRepo.listByRetreat({ retreatId: retreat.id })).items).toHaveLength(1)
-    await registrationRepo.updateReview([registration.id], {
+    const listed = await registrationRepo.list({ retreatId: retreat.id })
+    expect(listed.items.map((item) => item.registration.id)).toEqual([registration.id])
+    expect(listed.stats).toEqual({ total: 1, pending: 1, approved: 0, rejected: 0 })
+    const [reviewed] = await registrationRepo.review({
+      ids: [registration.id],
       status: 'rejected',
-      approvedBy: 'ignored',
-      approvedAt: 'ignored',
       rejectionReason: 'Hết chỗ',
-      updatedAt: 'ignored',
     })
-    expect(await registrationRepo.getById(registration.id)).toMatchObject({
+    expect(reviewed).toMatchObject({
       status: 'rejected',
       approvedBy: 'gd-admin',
       rejectionReason: 'Hết chỗ',
     })
+    expect(await registrationRepo.getById(registration.id)).toMatchObject({ status: 'rejected' })
+    expect((await registrationRepo.cancel(registration.id)).status).toBe('cancelled')
 
     expect((await retreatRepo.setStatus(retreat.id, 'closed')).status).toBe('closed')
     await expect(retreatRepo.delete(retreat.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })

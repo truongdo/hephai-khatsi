@@ -115,10 +115,17 @@ export function canCreateRegistration(
   )
 }
 
+/**
+ * A review sets the status to pending (reset: no reviewer, no reason), approved
+ * (reviewer, no reason) or rejected (reviewer, optional non-empty reason).
+ */
 function isValidReview(caller: Caller, before: RetreatRegistration, after: RetreatRegistration): boolean {
-  if (before.status !== 'pending') return false
-  if (caller === null || after.approvedBy !== caller.uid) return false
-  if (!isString(after.approvedAt) || !isString(after.updatedAt)) return false
+  if (before.status === 'cancelled' || caller === null) return false
+  if (!isString(after.updatedAt)) return false
+  if (after.status === 'pending') {
+    return after.approvedBy == null && after.approvedAt == null && after.rejectionReason == null
+  }
+  if (after.approvedBy !== caller.uid || !isString(after.approvedAt)) return false
   if (after.status === 'approved') return after.rejectionReason == null
   return (
     after.status === 'rejected' &&
@@ -127,15 +134,19 @@ function isValidReview(caller: Caller, before: RetreatRegistration, after: Retre
   )
 }
 
-/** The only update is an approve / reject review of a pending registration. */
+/**
+ * The only update is a review (R15): approve, reject or reset to pending, in
+ * either direction, by someone acting on the registration's org part. The
+ * org list lock (sent / accepted) is checked by the handler.
+ */
 export function canReviewRegistration(
   caller: Caller,
+  retreat: Pick<Retreat, 'type' | 'orgUnitId'>,
   before: RetreatRegistration,
   after: RetreatRegistration,
 ): boolean {
   return (
-    canWriteDirectory(caller) &&
-    directoryOrgOk(caller, before.orgUnitId) &&
+    canActOnOrgPart(caller, retreat, before.orgUnitId) &&
     changedOnly(before, after, REVIEW_FIELDS) &&
     unchanged(before, after, IMMUTABLE_FIELDS) &&
     idOk(after) &&
