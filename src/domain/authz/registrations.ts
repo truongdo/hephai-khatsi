@@ -1,13 +1,20 @@
+import type { Retreat } from '#/domain/retreat'
 import {
   retreatRegistrationId,
   type RetreatRegistration,
 } from '#/domain/retreatRegistration'
-import { canWriteDirectory, directoryOrgOk, type Caller } from './caller'
+import type { Member } from '#/domain/types'
+import {
+  canWriteDirectory,
+  directoryOrgOk,
+  isHePhaiScope,
+  type Caller,
+} from './caller'
 import { changedOnly, isString, unchanged } from './docDiff'
 
 // match /retreatRegistrations/{id}: get by id is public (duplicate check
 // before a self registration); list goes through `canListDirectory`; never
-// deleted.
+// deleted (a registration is cancelled instead).
 
 const REVIEW_FIELDS = ['status', 'approvedBy', 'approvedAt', 'rejectionReason', 'updatedAt']
 const IMMUTABLE_FIELDS = [
@@ -17,6 +24,12 @@ const IMMUTABLE_FIELDS = [
   'registeredVia',
   'registeredBy',
   'extraAnswers',
+  'participation',
+  'room',
+  'qrToken',
+  'withdrawReason',
+  'cancelledBy',
+  'cancelledAt',
   'createdAt',
 ]
 
@@ -30,7 +43,56 @@ function isCreateShape(registration: RetreatRegistration): boolean {
     registration.approvedBy == null &&
     registration.approvedAt == null &&
     registration.rejectionReason == null &&
+    registration.participation == null &&
+    registration.room == null &&
+    registration.qrToken == null &&
+    registration.withdrawReason == null &&
+    registration.cancelledBy == null &&
+    registration.cancelledAt == null &&
     idOk(registration)
+  )
+}
+
+/**
+ * Acting on one org unit's part of a retreat (6.11): proxy register, review,
+ * cancel, send the list, set rooms, export, withdraw, view its stats. The
+ * hệ phái scope acts on any part; a giáo đoàn admin only on their own org
+ * unit's part, of a hệ phái retreat or of their own giáo đoàn retreat.
+ */
+export function canActOnOrgPart(
+  caller: Caller,
+  retreat: Pick<Retreat, 'type' | 'orgUnitId'>,
+  orgUnitId: string,
+): boolean {
+  if (!canWriteDirectory(caller)) return false
+  if (isHePhaiScope(caller)) return true
+  if (!directoryOrgOk(caller, orgUnitId)) return false
+  return retreat.type === 'he_phai' || retreat.orgUnitId === orgUnitId
+}
+
+/** Whether the retreat is open to members of this org unit (R10, R11). */
+function memberInRetreatScope(
+  retreat: Pick<Retreat, 'type' | 'orgUnitId' | 'participatingOrgUnitIds'>,
+  member: Pick<Member, 'orgUnitId'>,
+): boolean {
+  if (retreat.type === 'giao_doan') return member.orgUnitId === retreat.orgUnitId
+  const allowed = retreat.participatingOrgUnitIds
+  return allowed === 'all' || allowed.includes(member.orgUnitId)
+}
+
+/** Registering a member on their behalf: their org part, in the retreat's scope, proxy allowed. */
+export function canProxyRegister(
+  caller: Caller,
+  retreat: Pick<
+    Retreat,
+    'type' | 'orgUnitId' | 'participatingOrgUnitIds' | 'quyenDangKy'
+  >,
+  member: Pick<Member, 'orgUnitId'>,
+): boolean {
+  return (
+    retreat.quyenDangKy !== 'tu_dang_ky' &&
+    memberInRetreatScope(retreat, member) &&
+    canActOnOrgPart(caller, retreat, member.orgUnitId)
   )
 }
 

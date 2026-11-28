@@ -151,8 +151,15 @@ async function requireMember(db: D1Database, id: string): Promise<StoredMember> 
   return stored
 }
 
+/** A year-less member has no `thoGioiTyKheoYear` key, as when read back from its NULL column. */
 function withSortKeys(member: Member, orgUnitName: string): Member {
-  return { ...member, ...buildMemberDerivedSortFields(member, orgUnitName) }
+  const { thoGioiTyKheoYear, ...sortKeys } = buildMemberDerivedSortFields(member, orgUnitName)
+  const { thoGioiTyKheoYear: _stale, ...rest } = member
+  return {
+    ...rest,
+    ...sortKeys,
+    ...(thoGioiTyKheoYear === null ? {} : { thoGioiTyKheoYear }),
+  }
 }
 
 type MemberAudit = { action: AuditAction; actor: AuditActor }

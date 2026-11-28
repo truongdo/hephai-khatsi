@@ -1,7 +1,11 @@
 import type { AuditLogWrite } from '#/domain/auditLog'
 import { parseAuthClaims } from '#/domain/authClaims'
 import { memberCccdIndexId } from '#/domain/memberCccdIndex'
-import type { Retreat } from '#/domain/retreat'
+import {
+  DEFAULT_RETREAT_CERTIFICATE,
+  DEFAULT_RETREAT_DOI_TUONG,
+  type Retreat,
+} from '#/domain/retreat'
 import type { RetreatRegistration } from '#/domain/retreatRegistration'
 import type { Member, Temple } from '#/domain/types'
 import type { Caller, InviteExists } from './caller'
@@ -18,8 +22,12 @@ export function invites(...ids: string[]): InviteExists {
 }
 
 /** The rules tests' `authenticatedContext(uid, claims)`. */
-export function signedIn(uid: string, rawClaims: Record<string, unknown> = {}): Caller {
-  return { uid, claims: parseAuthClaims(rawClaims) }
+export function signedIn(
+  uid: string,
+  rawClaims: Record<string, unknown> = {},
+  email: string | null = `${uid}@test.local`,
+): Caller {
+  return { uid, email, claims: parseAuthClaims(rawClaims) }
 }
 
 export const anon: Caller = null
@@ -114,22 +122,39 @@ export function retreatDraft(overrides: Partial<Retreat> = {}): Retreat {
     id: 'r1',
     type: 'giao_doan',
     orgUnitId: 'gd-i',
+    loai: 'khac',
+    code: 'abc123',
     name: 'Khoa',
     diaDiem: 'TX',
     noiDung: 'n',
-    doiTuongThamDu: 't',
+    doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: 't' },
     thoiGianBatDau: '2026-08-01T00:00:00.000Z',
     thoiGianKetThuc: '2026-08-07T00:00:00.000Z',
     dangKyMoTu: '2026-07-01T00:00:00.000Z',
     dangKyDongLuc: '2026-07-20T00:00:00.000Z',
     extraFields: [],
     quyenDangKy: 'both',
+    participatingOrgUnitIds: 'all',
+    certificate: { ...DEFAULT_RETREAT_CERTIFICATE },
     status: 'draft',
+    finalizedAt: null,
+    finishedAt: null,
     createdBy: 'gd-admin',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
   }
+}
+
+/** A hệ phái retreat: no org unit, organized by the hệ phái scope. */
+export function hePhaiRetreatDraft(overrides: Partial<Retreat> = {}): Retreat {
+  return retreatDraft({
+    id: 'r-hp',
+    type: 'he_phai',
+    orgUnitId: null,
+    createdBy: 'hp-admin',
+    ...overrides,
+  })
 }
 
 export const RETREAT_ID = 'r-open'
@@ -149,6 +174,12 @@ export function registrationDraft(
     approvedBy: null,
     approvedAt: null,
     rejectionReason: null,
+    participation: null,
+    room: null,
+    qrToken: null,
+    withdrawReason: null,
+    cancelledBy: null,
+    cancelledAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,

@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { canListDirectory } from './caller'
-import { canCreateRegistration, canReviewRegistration } from './registrations'
+import {
+  canActOnOrgPart,
+  canCreateRegistration,
+  canProxyRegister,
+  canReviewRegistration,
+} from './registrations'
 import {
   anon,
   gdAdmin,
   hePhaiAdmin,
+  hePhaiRetreatDraft,
+  kiemSoat,
   legacyAdmin,
   MEMBER_ID,
   patch,
   RETREAT_ID,
   registrationDraft,
+  retreatDraft,
+  secretary,
 } from './testFixtures'
 
 // Ported from firestoreRules.integration.test.ts (`retreatRegistrations`).
@@ -150,6 +159,89 @@ describe('retreatRegistrations', () => {
     expect(canCreateRegistration(gdAdmin, registrationDraft({ ...proxy, retreatId: 'r-gd-ii', orgUnitId: 'gd-ii' }))).toBe(false)
     expect(canCreateRegistration(anon, registrationDraft(proxy))).toBe(false)
     expect(canCreateRegistration(gdAdmin, registrationDraft({ ...proxy, registeredBy: 'someone-else' }))).toBe(false)
+  })
+})
+
+it('denies a create that already carries a participation, room, withdrawal or cancellation', () => {
+  for (const changes of [
+    { participation: 'official' as const },
+    { room: 'A1' },
+    { withdrawReason: 'x' },
+    { cancelledBy: 'someone' },
+    { cancelledAt: '2026-01-02T00:00:00.000Z' },
+  ]) {
+    expect(canCreateRegistration(anon, registrationDraft(changes))).toBe(false)
+  }
+})
+
+it('denies a review that also sets participation, room or cancellation', () => {
+  for (const changes of [
+    { participation: 'official' },
+    { room: 'A1' },
+    { qrToken: 'tok' },
+    { withdrawReason: 'x' },
+    { cancelledBy: 'admin-uid' },
+    { cancelledAt: '2026-01-02T00:00:00.000Z' },
+  ]) {
+    expect(canReviewRegistration(legacyAdmin, ownOrg, patch(ownOrg, { ...APPROVE, approvedBy: 'admin-uid', ...changes }))).toBe(false)
+  }
+})
+
+describe('canActOnOrgPart (6.11)', () => {
+  const hp = hePhaiRetreatDraft()
+  const gdI = retreatDraft()
+  const gdII = retreatDraft({ orgUnitId: 'gd-ii' })
+
+  it('hệ phái scope acts on any part of any retreat', () => {
+    for (const caller of [hePhaiAdmin, legacyAdmin, secretary]) {
+      expect(canActOnOrgPart(caller, hp, 'gd-ii')).toBe(true)
+      expect(canActOnOrgPart(caller, gdI, 'gd-i')).toBe(true)
+    }
+  })
+
+  it('giáo đoàn admin acts on their own part of a hệ phái retreat and of their own giáo đoàn retreat', () => {
+    expect(canActOnOrgPart(gdAdmin, hp, 'gd-i')).toBe(true)
+    expect(canActOnOrgPart(gdAdmin, gdI, 'gd-i')).toBe(true)
+  })
+
+  it('giáo đoàn admin cannot act on another org part or another giáo đoàn retreat', () => {
+    expect(canActOnOrgPart(gdAdmin, hp, 'gd-ii')).toBe(false)
+    expect(canActOnOrgPart(gdAdmin, gdI, 'gd-ii')).toBe(false)
+    expect(canActOnOrgPart(gdAdmin, gdII, 'gd-i')).toBe(false)
+  })
+
+  it('kiem_soat and anonymous cannot act', () => {
+    expect(canActOnOrgPart(kiemSoat, hp, 'gd-i')).toBe(false)
+    expect(canActOnOrgPart(anon, hp, 'gd-i')).toBe(false)
+  })
+})
+
+describe('canProxyRegister', () => {
+  const hp = hePhaiRetreatDraft()
+  const gdI = retreatDraft()
+  const member = { orgUnitId: 'gd-i' }
+
+  it('registers a member of the caller org part', () => {
+    expect(canProxyRegister(gdAdmin, hp, member)).toBe(true)
+    expect(canProxyRegister(gdAdmin, gdI, member)).toBe(true)
+    expect(canProxyRegister(hePhaiAdmin, hp, { orgUnitId: 'gd-ii' })).toBe(true)
+  })
+
+  it('denies another org unit’s member, kiem_soat and anonymous', () => {
+    expect(canProxyRegister(gdAdmin, hp, { orgUnitId: 'gd-ii' })).toBe(false)
+    expect(canProxyRegister(kiemSoat, hp, member)).toBe(false)
+    expect(canProxyRegister(anon, hp, member)).toBe(false)
+  })
+
+  it('denies when the retreat only allows self registration', () => {
+    expect(canProxyRegister(hePhaiAdmin, retreatDraft({ quyenDangKy: 'tu_dang_ky' }), member)).toBe(false)
+    expect(canProxyRegister(hePhaiAdmin, retreatDraft({ quyenDangKy: 'proxy_only' }), member)).toBe(true)
+  })
+
+  it('denies a member outside the retreat scope', () => {
+    expect(canProxyRegister(hePhaiAdmin, retreatDraft({ orgUnitId: 'gd-ii' }), member)).toBe(false)
+    expect(canProxyRegister(hePhaiAdmin, hePhaiRetreatDraft({ participatingOrgUnitIds: ['gd-ii'] }), member)).toBe(false)
+    expect(canProxyRegister(gdAdmin, hePhaiRetreatDraft({ participatingOrgUnitIds: ['gd-i'] }), member)).toBe(true)
   })
 })
 

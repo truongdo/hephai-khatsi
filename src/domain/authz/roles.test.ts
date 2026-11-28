@@ -4,19 +4,36 @@ import { canListDirectory, type Caller, type InviteExists } from './caller'
 import { canCreateInvite, canListInvites } from './invites'
 import { canCreateMember, canDeleteMember, canUpdateMember } from './members'
 import { canWriteOrgUnit } from './orgUnits'
-import { canCreateRegistration, canReviewRegistration } from './registrations'
-import { canCreateRetreat, canDeleteRetreat, canUpdateRetreat } from './retreats'
+import { canDecideOrgList } from './retreatOrgLists'
+import { canEditAttendance, canRecordAttendance } from './retreatAttendance'
+import { canMemberAccessRegistration } from './memberSession'
+import {
+  canActOnOrgPart,
+  canCreateRegistration,
+  canProxyRegister,
+  canReviewRegistration,
+} from './registrations'
+import {
+  canCreateRetreat,
+  canDeleteRetreat,
+  canListRetreats,
+  canManageRetreat,
+  canUpdateRetreat,
+  canViewRetreat,
+} from './retreats'
 import { canCreateTemple, canDeleteTemple, canUpdateTemple } from './temples'
 import {
   anon,
   auditLogEntry,
   gdAdmin,
   hePhaiAdmin,
+  hePhaiRetreatDraft,
   invites,
   kiemSoat,
   legacyAdmin,
   memberDraft,
   memberLocked,
+  MEMBER_ID,
   patch,
   registrationDraft,
   retreatDraft,
@@ -91,10 +108,47 @@ const ACTIONS = {
       auditLogEntry({ actorType: 'filler', actorId: '0912345678' }),
       i,
     ),
-  createRetreatOwnOrg: (c: Caller) =>
+  viewHePhaiRetreat: (c: Caller) => canViewRetreat(c, hePhaiRetreatDraft()),
+  viewOwnGdRetreat: (c: Caller) => canViewRetreat(c, retreatDraft()),
+  viewOtherGdRetreat: (c: Caller) => canViewRetreat(c, retreatDraft({ orgUnitId: 'gd-ii' })),
+  listRetreatsUnfiltered: (c: Caller) => canListRetreats(c, { orgUnitId: null }),
+  listHePhaiRetreats: (c: Caller) => canListRetreats(c, { orgUnitId: null, type: 'he_phai' }),
+  listRetreatsOwnOrg: (c: Caller) => canListRetreats(c, { orgUnitId: 'gd-i' }),
+  listRetreatsOtherOrg: (c: Caller) => canListRetreats(c, { orgUnitId: 'gd-ii' }),
+  createHePhaiRetreat: (c: Caller) =>
+    canCreateRetreat(c, hePhaiRetreatDraft({ createdBy: c?.uid ?? '' })),
+  createGdRetreatOwn: (c: Caller) =>
     canCreateRetreat(c, retreatDraft({ createdBy: c?.uid ?? '' })),
-  createRetreatOtherOrg: (c: Caller) =>
+  createGdRetreatOther: (c: Caller) =>
     canCreateRetreat(c, retreatDraft({ orgUnitId: 'gd-ii', createdBy: c?.uid ?? '' })),
+  manageHePhaiRetreat: (c: Caller) => canManageRetreat(c, hePhaiRetreatDraft()),
+  manageOwnGdRetreat: (c: Caller) => canManageRetreat(c, retreatDraft()),
+  manageOtherGdRetreat: (c: Caller) => canManageRetreat(c, retreatDraft({ orgUnitId: 'gd-ii' })),
+  finalizeOwnGdRetreat: (c: Caller) => {
+    const before = retreatDraft({ status: 'closed' })
+    return canUpdateRetreat(
+      c,
+      before,
+      patch(before, { status: 'finalized', finalizedAt: '2026-01-02T00:00:00.000Z' }),
+    )
+  },
+  actOnOwnOrgPartHePhai: (c: Caller) => canActOnOrgPart(c, hePhaiRetreatDraft(), 'gd-i'),
+  actOnOwnOrgPartGd: (c: Caller) => canActOnOrgPart(c, retreatDraft(), 'gd-i'),
+  actOnOtherOrgPart: (c: Caller) => canActOnOrgPart(c, hePhaiRetreatDraft(), 'gd-ii'),
+  proxyRegisterMemberOwnOrg: (c: Caller) =>
+    canProxyRegister(c, hePhaiRetreatDraft(), { orgUnitId: 'gd-i' }),
+  proxyRegisterMemberOtherOrg: (c: Caller) =>
+    canProxyRegister(c, hePhaiRetreatDraft(), { orgUnitId: 'gd-ii' }),
+  decideOrgListHePhai: (c: Caller) => canDecideOrgList(c, hePhaiRetreatDraft()),
+  recordAttendanceAssigned: (c: Caller) =>
+    canRecordAttendance(c, retreatDraft(), c?.email ? [c.email] : []),
+  recordAttendanceNotAssigned: (c: Caller) =>
+    canRecordAttendance(c, retreatDraft(), ['someone-else@test.local']),
+  editAttendance: (c: Caller) => canEditAttendance(c, retreatDraft()),
+  memberAccessOwnRegistration: () =>
+    canMemberAccessRegistration({ memberId: MEMBER_ID }, registrationDraft()),
+  memberAccessOtherRegistration: () =>
+    canMemberAccessRegistration({ memberId: 'gd-i_tang_other' }, registrationDraft()),
   openRetreatOwnOrg: (c: Caller) => {
     const before = retreatDraft()
     return canUpdateRetreat(c, before, patch(before, { status: 'open' }))
@@ -121,7 +175,11 @@ const ACTIONS = {
 type Action = keyof typeof ACTIONS
 type Expectations = Record<Action, boolean>
 
-const NONE = Object.fromEntries(Object.keys(ACTIONS).map((a) => [a, false])) as Expectations
+/** A member session needs no caller: the own registration is open to everyone. */
+const NONE = {
+  ...(Object.fromEntries(Object.keys(ACTIONS).map((a) => [a, false])) as Expectations),
+  memberAccessOwnRegistration: true,
+}
 
 const HE_PHAI_SCOPE: Expectations = {
   listUnfiltered: true,
@@ -145,8 +203,31 @@ const HE_PHAI_SCOPE: Expectations = {
   deleteTempleOwnOrg: true,
   readAuditLogs: true,
   fillerAuditLog: true,
-  createRetreatOwnOrg: true,
-  createRetreatOtherOrg: true,
+  viewHePhaiRetreat: true,
+  viewOwnGdRetreat: true,
+  viewOtherGdRetreat: true,
+  listRetreatsUnfiltered: true,
+  listHePhaiRetreats: true,
+  listRetreatsOwnOrg: true,
+  listRetreatsOtherOrg: true,
+  createHePhaiRetreat: true,
+  createGdRetreatOwn: true,
+  createGdRetreatOther: true,
+  manageHePhaiRetreat: true,
+  manageOwnGdRetreat: true,
+  manageOtherGdRetreat: true,
+  finalizeOwnGdRetreat: true,
+  actOnOwnOrgPartHePhai: true,
+  actOnOwnOrgPartGd: true,
+  actOnOtherOrgPart: true,
+  proxyRegisterMemberOwnOrg: true,
+  proxyRegisterMemberOtherOrg: true,
+  decideOrgListHePhai: true,
+  recordAttendanceAssigned: true,
+  recordAttendanceNotAssigned: false,
+  editAttendance: true,
+  memberAccessOwnRegistration: true,
+  memberAccessOtherRegistration: false,
   openRetreatOwnOrg: true,
   deleteRetreatOwnOrg: true,
   selfRegister: true,
@@ -193,7 +274,16 @@ const ROLES: Array<{ name: string; caller: Caller; inviteExists: InviteExists; e
       editMemberOtherOrg: false,
       deleteMemberOtherOrg: false,
       editTempleOtherOrg: false,
-      createRetreatOtherOrg: false,
+      viewOtherGdRetreat: false,
+      listRetreatsUnfiltered: false,
+      listRetreatsOtherOrg: false,
+      createHePhaiRetreat: false,
+      createGdRetreatOther: false,
+      manageHePhaiRetreat: false,
+      manageOtherGdRetreat: false,
+      actOnOtherOrgPart: false,
+      proxyRegisterMemberOtherOrg: false,
+      decideOrgListHePhai: false,
     },
   },
   {
@@ -212,7 +302,15 @@ const ROLES: Array<{ name: string; caller: Caller; inviteExists: InviteExists; e
       editTempleOtherOrg: true,
       readAuditLogs: true,
       fillerAuditLog: true,
-      createRetreatOtherOrg: true,
+      viewHePhaiRetreat: true,
+      viewOtherGdRetreat: true,
+      listHePhaiRetreats: true,
+      listRetreatsOtherOrg: true,
+      createGdRetreatOther: true,
+      manageOtherGdRetreat: true,
+      actOnOtherOrgPart: true,
+      proxyRegisterMemberOtherOrg: true,
+      recordAttendanceAssigned: true,
       selfRegister: true,
     },
   },
@@ -220,7 +318,7 @@ const ROLES: Array<{ name: string; caller: Caller; inviteExists: InviteExists; e
     name: 'kiem_soat',
     caller: kiemSoat,
     inviteExists: invites(),
-    expected: { ...NONE, selfRegister: true },
+    expected: { ...NONE, selfRegister: true, recordAttendanceAssigned: true },
   },
   { name: 'anonymous filler with a valid invite', caller: anon, inviteExists: invites(), expected: VISITOR_WITH_INVITE },
   {
@@ -233,7 +331,7 @@ const ROLES: Array<{ name: string; caller: Caller; inviteExists: InviteExists; e
     name: 'signed-in user without a staff role',
     caller: signedIn('someone'),
     inviteExists: invites(),
-    expected: VISITOR_WITH_INVITE,
+    expected: { ...VISITOR_WITH_INVITE, recordAttendanceAssigned: true },
   },
 ]
 
