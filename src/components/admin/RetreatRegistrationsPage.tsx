@@ -7,6 +7,8 @@ import { AdminLoadMoreSentinel } from '#/components/admin/AdminLoadMoreSentinel'
 import { QueryErrorAlert } from '#/components/admin/QueryErrorAlert'
 import { useAdminListSelection } from '#/components/admin/useAdminListSelection'
 import { GiaoDoanFinalizeBar } from '#/components/admin/retreat/orgList/GiaoDoanFinalizeBar'
+import { RetreatExportMenu } from '#/components/admin/retreat/exports/RetreatExportMenu'
+import { RetreatImportRoomsButton } from '#/components/admin/retreat/exports/RetreatImportRoomsButton'
 import { OrgListStatusStrip } from '#/components/admin/retreat/orgList/OrgListStatusStrip'
 import { orgListErrorMessage } from '#/components/admin/retreat/orgList/orgListLabels'
 import { useOrgListMutations } from '#/components/admin/retreat/orgList/useOrgListMutations'
@@ -137,11 +139,21 @@ function RegistrationsTab({
           onChange={changeFilters}
           orgUnitOptions={showOrgUnit ? (orgUnits.data ?? []) : null}
         />
-        {retreat.quyenDangKy !== 'tu_dang_ky' && (
-          <Button variant="light" onClick={() => setProxyOpen(true)}>
-            {m.admin_retreat_registrations_proxy_title()}
-          </Button>
-        )}
+        <Group gap="sm" align="flex-start" wrap="wrap">
+          {retreat.quyenDangKy !== 'tu_dang_ky' && (
+            <Button variant="light" onClick={() => setProxyOpen(true)}>
+              {m.admin_retreat_registrations_proxy_title()}
+            </Button>
+          )}
+          {roomRetreatStatus && (
+            <RetreatImportRoomsButton retreatId={retreat.id} onImported={() => void list.refetch()} />
+          )}
+          <RetreatExportMenu
+            retreatId={retreat.id}
+            retreatType={retreat.type}
+            isHePhaiScope={isHePhaiScope(claims)}
+          />
+        </Group>
       </Group>
 
       {selection.selectedCount > 0 && (
