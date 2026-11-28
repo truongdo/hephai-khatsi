@@ -1,15 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Stack, Title } from '@mantine/core'
-import { m } from '#/paraglide/messages'
+import { RetreatCardsPage } from '#/components/admin/RetreatCardsPage'
 
 export const Route = createFileRoute('/admin/retreats/$id/cards')({
-  component: RetreatCardsPlaceholder,
+  component: RetreatCardsRoute,
 })
 
-function RetreatCardsPlaceholder() {
-  return (
-    <Stack maw={480} mx="auto" p="xl" gap="sm">
-      <Title order={3}>{m.retreat_placeholder_coming_soon()}</Title>
-    </Stack>
-  )
+function RetreatCardsRoute() {
+  const { id } = Route.useParams()
+  return <RetreatCardsPage retreatId={id} />
 }

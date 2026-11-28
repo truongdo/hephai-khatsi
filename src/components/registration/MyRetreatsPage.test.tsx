@@ -80,10 +80,10 @@ describe('MyRetreatsPage', () => {
     expect(screen.queryByRole('button', { name: m.retreat_portal_cancel() })).toBeNull()
   })
 
-  it('leaves empty slots for the card and certificate of later phases', () => {
+  it('omits the electronic card without a session and leaves the certificate slot empty', () => {
     const { container } = renderPage()
 
-    expect(container.querySelector('[data-slot="electronic-card"]')?.childElementCount).toBe(0)
+    expect(container.querySelector('[data-slot="electronic-card"]')).toBeNull()
     expect(container.querySelector('[data-slot="certificate"]')?.childElementCount).toBe(0)
   })
 

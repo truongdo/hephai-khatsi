@@ -48,6 +48,7 @@ function KCuaToiRoute() {
   return (
     <MyRetreatsPage
       items={mineQuery.data ?? []}
+      sessionToken={sessionToken}
       loading={mineQuery.isPending}
       error={failed ? m.retreat_portal_error_generic() : null}
       cancellingId={cancelMutation.isPending ? cancelMutation.variables : null}
