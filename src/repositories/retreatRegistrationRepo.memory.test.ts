@@ -158,7 +158,7 @@ describe('RetreatRegistrationStore memory contract', () => {
 
     const approved = await store.list({ retreatId: 'r1', status: 'approved' })
     expect(approved.items.map((item) => item.registration.id)).toEqual([b.id])
-    expect(approved.stats.total).toBe(2)
+    expect(approved.stats!.total).toBe(2)
   })
 
   it('review returns the updated registrations and can reset to pending', async () => {

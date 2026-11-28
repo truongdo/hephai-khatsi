@@ -844,7 +844,7 @@ describe('registrations/list', () => {
       const filtered = await list({ warningsOnly: true, limit: 100 })
       expect(names(filtered).sort()).toEqual([...expected].sort())
       expect(filtered.items.every((item) => item.warnings.length > 0)).toBe(true)
-      expect(filtered.stats.total).toBe(9)
+      expect(filtered.stats!.total).toBe(9)
     })
 
     it('pages warningsOnly with a cursor', async () => {
