@@ -9,7 +9,6 @@ import type { RetreatAction } from '#/domain/retreatAction'
 import { RETREAT_ATTENDEE_ORDER_SQL } from '#/domain/retreatAttendeeSort'
 import {
   assertCanFinishRetreat,
-  assertRetreatNotFinished,
   computeFinishOutcomes,
   type FinishPreviewResult,
   type FinishSummary,
@@ -62,6 +61,8 @@ type AttendeeRow = {
 
 type CountRow = {
   org_unit_id: string
+  o_name: string
+  o_sort_order: number
   registered: number
   approved: number
 }
@@ -334,15 +335,23 @@ function average(rates: number[]): number | null {
   return rates.reduce((sum, value) => sum + value, 0) / rates.length
 }
 
-function scopeOrgUnit(caller: Caller, retreat: Retreat, requested?: string): string | null {
+function scopeOrgUnit(caller: Caller, retreat: Retreat): string | null {
   authorize(canViewRetreat(caller, retreat) && canWriteDirectory(caller))
-  const orgUnitId = requested ?? (isHePhaiScope(caller) ? null : (caller?.claims?.orgUnitId ?? null))
+  const orgUnitId = isHePhaiScope(caller) ? null : (caller?.claims?.orgUnitId ?? null)
   if (orgUnitId === null) {
     authorize(isHePhaiScope(caller))
     return null
   }
   authorize(canActOnOrgPart(caller, retreat, orgUnitId))
   return orgUnitId
+}
+
+/**
+ * Rates freeze at finish: use `finishedAt` as the clock so future sessions that
+ * later become elapsed do not change the tab / Excel numbers (AC40).
+ */
+function rateClock(retreat: Retreat, now: string): string {
+  return retreat.status === 'finished' && retreat.finishedAt ? retreat.finishedAt : now
 }
 
 async function buildSummary(ctx: DataContext, retreatId: string): Promise<FinishSummary> {
@@ -358,23 +367,23 @@ async function buildSummary(ctx: DataContext, retreatId: string): Promise<Finish
     loadCertNumbers(ctx.db, retreat.id),
     selectAll<CountRow>(
       ctx.db,
-      `SELECT org_unit_id,
+      `SELECT r.org_unit_id, o.name AS o_name, o.sort_order AS o_sort_order,
               COUNT(*) AS registered,
-              COALESCE(SUM(status = 'approved'), 0) AS approved
-       FROM retreat_registrations
-       WHERE retreat_id = ? AND status <> 'cancelled'
-       GROUP BY org_unit_id`,
+              COALESCE(SUM(r.status = 'approved'), 0) AS approved
+       FROM retreat_registrations r
+       JOIN org_units o ON o.id = r.org_unit_id
+       WHERE r.retreat_id = ? AND r.status <> 'cancelled'
+       GROUP BY r.org_unit_id, o.name, o.sort_order`,
       [retreat.id],
     ),
   ])
 
   const attendees =
     orgScope === null ? allAttendees : allAttendees.filter((row) => row.org_unit_id === orgScope)
+  const attendeeById = new Map(attendees.map((row) => [row.id, row]))
   const dates = retreatDates(retreat)
-  const elapsed = sessions.filter((session) => isSessionElapsed(session, ctx.now))
-  // After finish, rates use every session that counted at finish (all elapsed at finish time).
-  // Before finish, match R42: only elapsed so far.
-  const rateSessions = retreat.status === 'finished' ? elapsed : elapsed
+  const clock = rateClock(retreat, ctx.now)
+  const rateSessions = sessions.filter((session) => isSessionElapsed(session, clock))
 
   const presentKeys = new Set(
     attendance
@@ -386,12 +395,11 @@ async function buildSummary(ctx: DataContext, retreatId: string): Promise<Finish
 
   const members: FinishSummaryMemberRow[] = attendees.map((row) => {
     const presentBySession: Record<string, boolean> = {}
-    for (const session of rateSessions) {
+    for (const session of sessions) {
       presentBySession[session.id] = isPresent(session.id, row.id)
     }
     const presentCount = rateSessions.filter((session) => presentBySession[session.id]).length
-    const rate =
-      rateSessions.length === 0 ? null : presentCount / rateSessions.length
+    const rate = rateSessions.length === 0 ? null : presentCount / rateSessions.length
     return {
       registrationId: row.id,
       orgUnitName: row.o_name,
@@ -409,11 +417,10 @@ async function buildSummary(ctx: DataContext, retreatId: string): Promise<Finish
   const orgMap = new Map<string, FinishSummaryOrgRow>()
   for (const count of counts) {
     if (orgScope !== null && count.org_unit_id !== orgScope) continue
-    const sample = allAttendees.find((row) => row.org_unit_id === count.org_unit_id)
     orgMap.set(count.org_unit_id, {
       orgUnitId: count.org_unit_id,
-      orgUnitName: sample?.o_name ?? count.org_unit_id,
-      orgUnitSortOrder: sample?.o_sort_order ?? Number.MAX_SAFE_INTEGER,
+      orgUnitName: count.o_name,
+      orgUnitSortOrder: count.o_sort_order,
       registeredCount: count.registered,
       approvedCount: count.approved,
       officialCount: 0,
@@ -444,7 +451,7 @@ async function buildSummary(ctx: DataContext, retreatId: string): Promise<Finish
   }
   const ratesByOrg = new Map<string, number[]>()
   for (const member of members) {
-    const attendee = attendees.find((row) => row.id === member.registrationId)
+    const attendee = attendeeById.get(member.registrationId)
     if (!attendee) continue
     const org = orgMap.get(attendee.org_unit_id)
     if (!org) continue
@@ -467,8 +474,15 @@ async function buildSummary(ctx: DataContext, retreatId: string): Promise<Finish
   )
 
   const officialCount = attendees.length
+  const presentBySessionCount = new Map<string, number>()
+  for (const row of attendees) {
+    for (const session of sessions) {
+      if (!isPresent(session.id, row.id)) continue
+      presentBySessionCount.set(session.id, (presentBySessionCount.get(session.id) ?? 0) + 1)
+    }
+  }
   const sessionRows: FinishSummarySessionRow[] = sessions.map((session) => {
-    const presentCount = attendees.filter((row) => isPresent(session.id, row.id)).length
+    const presentCount = presentBySessionCount.get(session.id) ?? 0
     return {
       sessionId: session.id,
       date: session.date,
@@ -602,6 +616,3 @@ export const retreatFinishRoutes: Record<string, DataRoute> = {
     listByMember,
   ),
 }
-
-/** Re-export for handlers that need the shared R49 guard. */
-export { assertRetreatNotFinished }

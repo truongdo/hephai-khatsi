@@ -163,6 +163,6 @@ describe('RetreatFinishBody', () => {
     ).toBe(true)
 
     await user.click(screen.getByRole('button', { name: m.retreat_finish_export() }))
-    expect(exportMock).toHaveBeenCalledWith({ retreatId: 'r1' })
+    expect(exportMock).toHaveBeenCalledWith({ retreatId: 'r1', summary })
   })
 })

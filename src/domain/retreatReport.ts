@@ -1,8 +1,13 @@
 /**
  * R50 / AC40: pure view-model for the finish summary Excel (4 sheets).
- * Numbers must match the Kết thúc tab.
+ * Numbers must match the Kết thúc tab. Row shapes are shared with FinishSummary.
  */
 import { sanitizeExcelSheetName } from '#/domain/membersHaLapGroups'
+import type {
+  FinishSummaryMemberRow,
+  FinishSummaryOrgRow,
+  FinishSummarySessionRow,
+} from './retreatFinish'
 import type { RegistrationParticipation } from './retreatRegistration'
 
 export type RetreatReportMeta = {
@@ -15,43 +20,9 @@ export type RetreatReportMeta = {
   code: string
 }
 
-export type RetreatReportOrgRow = {
-  orgUnitId: string
-  orgUnitName: string
-  orgUnitSortOrder: number
-  registeredCount: number
-  approvedCount: number
-  officialCount: number
-  presentCount: number
-  passedCount: number
-  certificateCount: number
-  averageRate: number | null
-}
-
-export type RetreatReportSessionRow = {
-  sessionId: string
-  date: string
-  buoi: string
-  startTime: string
-  endTime: string
-  noiDung: string
-  presentCount: number
-  officialCount: number
-  rate: number | null
-}
-
-export type RetreatReportMemberRow = {
-  registrationId: string
-  orgUnitName: string
-  phapDanh: string | null
-  theDanh: string | null
-  participation: RegistrationParticipation | null
-  presentBySession: Record<string, boolean>
-  presentCount: number
-  elapsedSessionCount: number
-  rate: number | null
-  certificateNumber: string | null
-}
+export type RetreatReportOrgRow = FinishSummaryOrgRow
+export type RetreatReportSessionRow = FinishSummarySessionRow
+export type RetreatReportMemberRow = FinishSummaryMemberRow
 
 export type RetreatReportSummary = {
   registeredCount: number

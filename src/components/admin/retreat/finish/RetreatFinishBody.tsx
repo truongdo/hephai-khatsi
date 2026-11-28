@@ -44,7 +44,10 @@ export function RetreatFinishBody({ retreat, claims }: RetreatFinishBodyProps) {
   })
 
   const exportReport = useMutation({
-    mutationFn: () => exportRetreatReport({ retreatId: retreat.id }),
+    mutationFn: () => {
+      if (!summary.data) throw new Error('summary missing')
+      return exportRetreatReport({ retreatId: retreat.id, summary: summary.data })
+    },
   })
 
   if (retreat.status !== 'finalized' && !finished) {

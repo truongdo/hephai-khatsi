@@ -390,6 +390,39 @@ describe('retreat-history/list-by-member', () => {
   })
 })
 
+describe('finish-summary rate clock', () => {
+  it('keeps rates frozen after finish when a future session later elapses (AC40)', async () => {
+    await seedRetreats(finalizedHePhai())
+    const ids = await seedSessions(HP)
+    const a = await official(HP, 'gd-i')
+    await seedPresent(HP, ids.past, a.id)
+    await seedPresent(HP, ids.now, a.id)
+    // At NOW (2026-07-25 10:00 GMT+7): 2 elapsed of 3 → rate 1.0; future session next day.
+    await callData('retreats/finish', { retreatId: HP }, hePhaiAdmin)
+
+    const afterFinish = await callData<FinishSummary>(
+      'retreats/finish-summary',
+      { retreatId: HP },
+      hePhaiAdmin,
+    )
+    expect(afterFinish.members[0]?.rate).toBe(1)
+    expect(afterFinish.members[0]?.elapsedSessionCount).toBe(2)
+    expect(afterFinish.averageRate).toBe(1)
+
+    // Two days later the "next" session has elapsed; rates must not change.
+    const later = await callData<FinishSummary>(
+      'retreats/finish-summary',
+      { retreatId: HP },
+      hePhaiAdmin,
+      '2026-07-27T03:00:00.000Z',
+    )
+    expect(later.members[0]?.rate).toBe(1)
+    expect(later.members[0]?.elapsedSessionCount).toBe(2)
+    expect(later.averageRate).toBe(1)
+    expect(later.certificateCount).toBe(afterFinish.certificateCount)
+  })
+})
+
 describe('R49 finished writes still refused by earlier phases', () => {
   it('attendance set refuses a finished retreat', async () => {
     await seedRetreats(finalizedHePhai({ status: 'finished', finishedAt: NOW }))

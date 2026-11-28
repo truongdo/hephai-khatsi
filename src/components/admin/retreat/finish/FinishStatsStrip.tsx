@@ -1,5 +1,5 @@
 import { Paper, SimpleGrid, Text } from '@mantine/core'
-import type { FinishSummary } from '#/repositories/retreatFinishRepo'
+import type { FinishSummary } from '#/domain/retreatFinish'
 import { m } from '#/paraglide/messages'
 import { formatAttendanceRate } from '../attendanceLabels'
 
