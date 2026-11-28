@@ -3,7 +3,9 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { AdminLoadMoreSentinel } from '#/components/admin/AdminLoadMoreSentinel'
 import { QueryErrorAlert } from '#/components/admin/QueryErrorAlert'
-import type { AuthClaims } from '#/domain/authClaims'
+import { RetreatExportMenu } from '#/components/admin/retreat/exports/RetreatExportMenu'
+import { RetreatImportRoomsButton } from '#/components/admin/retreat/exports/RetreatImportRoomsButton'
+import { isHePhaiScope, type AuthClaims } from '#/domain/authClaims'
 import type { Retreat } from '#/domain/retreat'
 import { canDecideOrgLists, canFinalizeHePhai } from '#/domain/retreatOrgListAccess'
 import { m } from '#/paraglide/messages'
@@ -84,18 +86,26 @@ export function RetreatSummaryBody({ retreat, claims }: { retreat: Retreat; clai
 
       <Group justify="space-between" align="center" wrap="wrap" gap="sm">
         <Title order={4}>{m.retreat_orglist_accepted_title()}</Title>
-        {canFinalize && (
-          <Group gap="sm">
-            {acceptedListCount < 1 && (
-              <Text size="sm" c="dimmed">
-                {m.retreat_orglist_block_none_accepted()}
-              </Text>
-            )}
-            <Button disabled={!canFinalizeHePhai(retreat, acceptedListCount)} onClick={() => setFinalizeOpen(true)}>
-              {m.retreat_orglist_finalize()}
-            </Button>
-          </Group>
-        )}
+        <Group gap="sm" align="center" wrap="wrap">
+          <RetreatImportRoomsButton retreatId={retreat.id} onImported={() => void summary.refetch()} />
+          <RetreatExportMenu
+            retreatId={retreat.id}
+            retreatType={retreat.type}
+            isHePhaiScope={isHePhaiScope(claims)}
+          />
+          {canFinalize && (
+            <>
+              {acceptedListCount < 1 && (
+                <Text size="sm" c="dimmed">
+                  {m.retreat_orglist_block_none_accepted()}
+                </Text>
+              )}
+              <Button disabled={!canFinalizeHePhai(retreat, acceptedListCount)} onClick={() => setFinalizeOpen(true)}>
+                {m.retreat_orglist_finalize()}
+              </Button>
+            </>
+          )}
+        </Group>
       </Group>
 
       <AcceptedAttendeesTable
