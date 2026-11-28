@@ -1,15 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Stack, Title } from '@mantine/core'
-import { m } from '#/paraglide/messages'
+import { AttendanceScanPage } from '#/components/admin/attendanceScan/AttendanceScanPage'
 
 export const Route = createFileRoute('/admin/diem-danh')({
-  component: DiemDanhPlaceholder,
+  validateSearch: (search: Record<string, unknown>): { retreatId?: string } => ({
+    retreatId:
+      typeof search.retreatId === 'string' && search.retreatId ? search.retreatId : undefined,
+  }),
+  component: DiemDanhRoute,
 })
 
-function DiemDanhPlaceholder() {
-  return (
-    <Stack maw={480} mx="auto" p="xl" gap="sm">
-      <Title order={3}>{m.retreat_placeholder_coming_soon()}</Title>
-    </Stack>
-  )
+function DiemDanhRoute() {
+  const { retreatId } = Route.useSearch()
+  return <AttendanceScanPage initialRetreatId={retreatId} />
 }
