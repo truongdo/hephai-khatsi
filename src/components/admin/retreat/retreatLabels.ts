@@ -84,6 +84,16 @@ export function formatGmt7Date(iso: string): string {
   return `${day}/${month}/${year}`
 }
 
+/** `05/01/2027 14:30` in GMT+7 (empty for an invalid instant). */
+export function formatGmt7DateTime(iso: string): string {
+  const date = formatGmt7Date(iso)
+  if (!date) return ''
+  const shifted = new Date(new Date(iso).getTime() + 7 * 60 * 60 * 1000)
+  const hours = String(shifted.getUTCHours()).padStart(2, '0')
+  const minutes = String(shifted.getUTCMinutes()).padStart(2, '0')
+  return `${date} ${hours}:${minutes}`
+}
+
 export function formatDateRange(start: string, end: string): string {
   return `${formatGmt7Date(start)} – ${formatGmt7Date(end)}`
 }

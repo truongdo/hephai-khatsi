@@ -12,6 +12,7 @@ import {
 import { isoToGmt7Date } from '#/domain/gmt7Date'
 import { retreatDisplayStatus } from '#/domain/retreatLifecycle'
 import { retreatQuery } from '#/query/adminQueries'
+import { RetreatActionsPanel } from '../orgList/RetreatActionsPanel'
 import { RetreatDetailHeader } from './RetreatDetailHeader'
 import { RetreatDetailTabs } from './RetreatDetailTabs'
 import { visibleRetreatTabs } from './retreatDetailTabs'
@@ -64,6 +65,7 @@ export function RetreatDetailShell({ retreatId }: { retreatId: string }) {
         })}
       />
       <Outlet />
+      {retreat.data.status !== 'draft' && <RetreatActionsPanel retreatId={retreatId} />}
     </Stack>
   )
 }

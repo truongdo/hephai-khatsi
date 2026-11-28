@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { AuthClaims } from '#/domain/authClaims'
 import { adminKeys } from '#/query/adminKeys'
+import { retreatOrgListKeys } from '#/query/retreatOrgListKeys'
 import { retreatRegistrationKeys } from '#/query/retreatRegistrationKeys'
 import type { RegistrationReviewStatus } from '#/repositories/retreatRegistrationRepo'
 import { cancelRetreatRegistration } from '#/use-cases/cancelRetreatRegistration'
@@ -19,8 +20,12 @@ export type ReviewVariables = {
  */
 export function useRegistrationMutations(retreatId: string, claims: AuthClaims) {
   const queryClient = useQueryClient()
+  // The org lists carry the per-Giáo đoàn counts the "send list" button depends on.
   const refreshRegistrations = () =>
-    queryClient.invalidateQueries({ queryKey: retreatRegistrationKeys.all(retreatId) })
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: retreatRegistrationKeys.all(retreatId) }),
+      queryClient.invalidateQueries({ queryKey: retreatOrgListKeys.byRetreat(retreatId) }),
+    ])
 
   const review = useMutation({
     mutationFn: (variables: ReviewVariables) => reviewRetreatRegistrations({ claims, ...variables }),
