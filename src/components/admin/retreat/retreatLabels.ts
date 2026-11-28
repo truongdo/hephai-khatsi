@@ -77,7 +77,7 @@ export function retreatTypeOptions(): { value: RetreatType; label: string }[] {
   ]
 }
 
-function formatGmt7Date(iso: string): string {
+export function formatGmt7Date(iso: string): string {
   const ymd = isoToGmt7Date(iso)
   if (!ymd) return ''
   const [year, month, day] = ymd.split('-')

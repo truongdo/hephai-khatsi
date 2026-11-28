@@ -22,6 +22,7 @@ import { Route as CnSoRouteImport } from './routes/cn.$so'
 import { Route as FTokenRouteImport } from './routes/f.$token'
 import { Route as KIndexRouteImport } from './routes/k.index'
 import { Route as KCuaToiRouteImport } from './routes/k.cua-toi'
+import { Route as KVerifyRouteImport } from './routes/k.verify'
 import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as AdminMembersIdRouteImport } from './routes/admin/members.$id'
 import { Route as AdminMembersNewRouteImport } from './routes/admin/members.new'
@@ -36,6 +37,7 @@ import { Route as AdminTemplesIdRouteImport } from './routes/admin/temples.$id'
 import { Route as AdminTemplesNewRouteImport } from './routes/admin/temples.new'
 import { Route as AdminTemplesStatsRouteImport } from './routes/admin/temples.stats'
 import { Route as FTokenIndexRouteImport } from './routes/f.$token.index'
+import { Route as KRegisterRetreatIdRouteImport } from './routes/k.register.$retreatId'
 import { Route as RTokenIndexRouteImport } from './routes/r.$token.index'
 import { Route as AdminRetreatsIdIndexRouteImport } from './routes/admin/retreats.$id.index'
 import { Route as AdminRetreatsIdAttendanceRouteImport } from './routes/admin/retreats.$id.attendance'
@@ -118,6 +120,11 @@ const KCuaToiRoute = KCuaToiRouteImport.update({
   path: '/cua-toi',
   getParentRoute: () => KRoute,
 } as any)
+const KVerifyRoute = KVerifyRouteImport.update({
+  id: '/verify',
+  path: '/verify',
+  getParentRoute: () => KRoute,
+} as any)
 const RTokenRoute = RTokenRouteImport.update({
   id: '/r/$token',
   path: '/r/$token',
@@ -187,6 +194,11 @@ const FTokenIndexRoute = FTokenIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => FTokenRoute,
+} as any)
+const KRegisterRetreatIdRoute = KRegisterRetreatIdRouteImport.update({
+  id: '/register/$retreatId',
+  path: '/register/$retreatId',
+  getParentRoute: () => KRoute,
 } as any)
 const RTokenIndexRoute = RTokenIndexRouteImport.update({
   id: '/',
@@ -285,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/cn/$so': typeof CnSoRoute
   '/f/$token': typeof FTokenRouteWithChildren
   '/k/cua-toi': typeof KCuaToiRoute
+  '/k/verify': typeof KVerifyRoute
   '/r/$token': typeof RTokenRouteWithChildren
   '/admin/': typeof AdminIndexRoute
   '/k/': typeof KIndexRoute
@@ -298,6 +311,7 @@ export interface FileRoutesByFullPath {
   '/admin/temples/$id': typeof AdminTemplesIdRoute
   '/admin/temples/new': typeof AdminTemplesNewRoute
   '/admin/temples/stats': typeof AdminTemplesStatsRoute
+  '/k/register/$retreatId': typeof KRegisterRetreatIdRoute
   '/admin/retreats/': typeof AdminRetreatsIndexRoute
   '/admin/temples/': typeof AdminTemplesIndexRoute
   '/f/$token/': typeof FTokenIndexRoute
@@ -325,6 +339,7 @@ export interface FileRoutesByTo {
   '/admin/org-units': typeof AdminOrgUnitsRoute
   '/cn/$so': typeof CnSoRoute
   '/k/cua-toi': typeof KCuaToiRoute
+  '/k/verify': typeof KVerifyRoute
   '/admin': typeof AdminIndexRoute
   '/k': typeof KIndexRoute
   '/admin/members/$id': typeof AdminMembersIdRoute
@@ -336,6 +351,7 @@ export interface FileRoutesByTo {
   '/admin/temples/$id': typeof AdminTemplesIdRoute
   '/admin/temples/new': typeof AdminTemplesNewRoute
   '/admin/temples/stats': typeof AdminTemplesStatsRoute
+  '/k/register/$retreatId': typeof KRegisterRetreatIdRoute
   '/admin/retreats': typeof AdminRetreatsIndexRoute
   '/admin/temples': typeof AdminTemplesIndexRoute
   '/f/$token': typeof FTokenIndexRoute
@@ -367,6 +383,7 @@ export interface FileRoutesById {
   '/cn/$so': typeof CnSoRoute
   '/f/$token': typeof FTokenRouteWithChildren
   '/k/cua-toi': typeof KCuaToiRoute
+  '/k/verify': typeof KVerifyRoute
   '/r/$token': typeof RTokenRouteWithChildren
   '/admin/': typeof AdminIndexRoute
   '/k/': typeof KIndexRoute
@@ -380,6 +397,7 @@ export interface FileRoutesById {
   '/admin/temples/$id': typeof AdminTemplesIdRoute
   '/admin/temples/new': typeof AdminTemplesNewRoute
   '/admin/temples/stats': typeof AdminTemplesStatsRoute
+  '/k/register/$retreatId': typeof KRegisterRetreatIdRoute
   '/admin/retreats/': typeof AdminRetreatsIndexRoute
   '/admin/temples/': typeof AdminTemplesIndexRoute
   '/f/$token/': typeof FTokenIndexRoute
@@ -414,6 +432,7 @@ export interface FileRouteTypes {
     | '/cn/$so'
     | '/f/$token'
     | '/k/cua-toi'
+    | '/k/verify'
     | '/r/$token'
     | '/admin/'
     | '/k/'
@@ -427,6 +446,7 @@ export interface FileRouteTypes {
     | '/admin/temples/$id'
     | '/admin/temples/new'
     | '/admin/temples/stats'
+    | '/k/register/$retreatId'
     | '/admin/retreats/'
     | '/admin/temples/'
     | '/f/$token/'
@@ -454,6 +474,7 @@ export interface FileRouteTypes {
     | '/admin/org-units'
     | '/cn/$so'
     | '/k/cua-toi'
+    | '/k/verify'
     | '/admin'
     | '/k'
     | '/admin/members/$id'
@@ -465,6 +486,7 @@ export interface FileRouteTypes {
     | '/admin/temples/$id'
     | '/admin/temples/new'
     | '/admin/temples/stats'
+    | '/k/register/$retreatId'
     | '/admin/retreats'
     | '/admin/temples'
     | '/f/$token'
@@ -495,6 +517,7 @@ export interface FileRouteTypes {
     | '/cn/$so'
     | '/f/$token'
     | '/k/cua-toi'
+    | '/k/verify'
     | '/r/$token'
     | '/admin/'
     | '/k/'
@@ -508,6 +531,7 @@ export interface FileRouteTypes {
     | '/admin/temples/$id'
     | '/admin/temples/new'
     | '/admin/temples/stats'
+    | '/k/register/$retreatId'
     | '/admin/retreats/'
     | '/admin/temples/'
     | '/f/$token/'
@@ -632,6 +656,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KCuaToiRouteImport
       parentRoute: typeof KRoute
     }
+    '/k/verify': {
+      id: '/k/verify'
+      path: '/verify'
+      fullPath: '/k/verify'
+      preLoaderRoute: typeof KVerifyRouteImport
+      parentRoute: typeof KRoute
+    }
     '/r/$token': {
       id: '/r/$token'
       path: '/r/$token'
@@ -729,6 +760,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/f/$token/'
       preLoaderRoute: typeof FTokenIndexRouteImport
       parentRoute: typeof FTokenRoute
+    }
+    '/k/register/$retreatId': {
+      id: '/k/register/$retreatId'
+      path: '/register/$retreatId'
+      fullPath: '/k/register/$retreatId'
+      preLoaderRoute: typeof KRegisterRetreatIdRouteImport
+      parentRoute: typeof KRoute
     }
     '/r/$token/': {
       id: '/r/$token/'
@@ -933,12 +971,16 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface KRouteChildren {
   KCuaToiRoute: typeof KCuaToiRoute
+  KVerifyRoute: typeof KVerifyRoute
   KIndexRoute: typeof KIndexRoute
+  KRegisterRetreatIdRoute: typeof KRegisterRetreatIdRoute
 }
 
 const KRouteChildren: KRouteChildren = {
   KCuaToiRoute: KCuaToiRoute,
+  KVerifyRoute: KVerifyRoute,
   KIndexRoute: KIndexRoute,
+  KRegisterRetreatIdRoute: KRegisterRetreatIdRoute,
 }
 
 const KRouteWithChildren = KRoute._addFileChildren(KRouteChildren)
