@@ -140,6 +140,24 @@ export function retreatRegistrationsQuery(retreatId: string) {
   })
 }
 
+export function retreatSessionsQuery(retreatId: string) {
+  return queryOptions({
+    queryKey: adminKeys.retreatSessions(retreatId),
+    queryFn: () => retreatRepo.listSessions(retreatId),
+    staleTime: 60_000,
+    retry: 3,
+  })
+}
+
+export function retreatStaffQuery(retreatId: string) {
+  return queryOptions({
+    queryKey: adminKeys.retreatStaff(retreatId),
+    queryFn: () => retreatRepo.listStaff(retreatId),
+    staleTime: 60_000,
+    retry: 3,
+  })
+}
+
 export function directorySecretariesQuery() {
   return queryOptions({
     queryKey: adminKeys.directorySecretaries(),

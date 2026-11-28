@@ -301,7 +301,7 @@ describe('retreats and registrations', () => {
 
   it('creates, opens, registers and reviews; only drafts can be deleted', async () => {
     signInAs('gd-admin')
-    const retreat = await retreatRepo.create({ orgUnitId: 'gd-i', createdBy: 'ignored', fields })
+    const retreat = await retreatRepo.create({ type: 'giao_doan', orgUnitId: 'gd-i', createdBy: 'ignored', fields })
     expect(retreat).toMatchObject({ status: 'draft', createdBy: 'gd-admin' })
     expect((await retreatRepo.update(retreat.id, { ...fields, name: 'Khóa tu hè' })).name).toBe('Khóa tu hè')
     expect((await retreatRepo.setStatus(retreat.id, 'open')).status).toBe('open')
@@ -342,7 +342,7 @@ describe('retreats and registrations', () => {
 
     expect((await retreatRepo.setStatus(retreat.id, 'closed')).status).toBe('closed')
     await expect(retreatRepo.delete(retreat.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    const draft = await retreatRepo.create({ orgUnitId: 'gd-i', createdBy: 'ignored', fields })
+    const draft = await retreatRepo.create({ type: 'giao_doan', orgUnitId: 'gd-i', createdBy: 'ignored', fields })
     await retreatRepo.delete(draft.id)
     expect(await retreatRepo.getById(draft.id)).toBeNull()
   })

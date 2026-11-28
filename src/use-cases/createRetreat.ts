@@ -1,11 +1,13 @@
 import {
   canManageRetreats,
+  isHePhaiScope,
   type AuthClaims,
 } from '#/domain/authClaims'
 import { DomainError } from '#/domain/errors'
 import {
   validateRetreatFields,
   type Retreat,
+  type RetreatType,
   type RetreatWritableFields,
 } from '#/domain/retreat'
 import { retreatRepo, type RetreatStore } from '#/repositories/retreatRepo'
@@ -13,7 +15,8 @@ import { retreatRepo, type RetreatStore } from '#/repositories/retreatRepo'
 export async function createRetreat(
   claims: AuthClaims,
   input: {
-    orgUnitId?: string
+    type?: RetreatType
+    orgUnitId?: string | null
     createdBy: string
     fields: RetreatWritableFields
   },
@@ -21,6 +24,25 @@ export async function createRetreat(
 ): Promise<Retreat> {
   if (!canManageRetreats(claims)) {
     throw new DomainError('FORBIDDEN', 'Cannot manage retreats')
+  }
+
+  validateRetreatFields(input.fields)
+
+  const type: RetreatType = input.type ?? 'giao_doan'
+
+  if (type === 'he_phai') {
+    if (!isHePhaiScope(claims)) {
+      throw new DomainError('FORBIDDEN', 'Only hệ phái can create hệ phái retreats')
+    }
+    if (input.orgUnitId) {
+      throw new DomainError('INVALID_INPUT', 'he_phai retreat must not have orgUnitId')
+    }
+    return store.create({
+      type: 'he_phai',
+      orgUnitId: null,
+      createdBy: input.createdBy,
+      fields: input.fields,
+    })
   }
 
   let orgUnitId: string
@@ -39,9 +61,8 @@ export async function createRetreat(
     orgUnitId = input.orgUnitId
   }
 
-  validateRetreatFields(input.fields)
-
   return store.create({
+    type: 'giao_doan',
     orgUnitId,
     createdBy: input.createdBy,
     fields: input.fields,

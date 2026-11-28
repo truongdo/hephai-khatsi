@@ -31,6 +31,10 @@ export const adminKeys = {
   retreat: (id: string) => [...adminKeys.all, 'retreat', id] as const,
   retreatRegistrations: (retreatId: string) =>
     [...adminKeys.all, 'retreatRegistrations', retreatId] as const,
+  retreatSessions: (retreatId: string) =>
+    [...adminKeys.all, 'retreatSessions', retreatId] as const,
+  retreatStaff: (retreatId: string) =>
+    [...adminKeys.all, 'retreatStaff', retreatId] as const,
   directorySecretaries: () =>
     [...adminKeys.all, 'directorySecretaries'] as const,
   hePhaiSecretaries: () =>
