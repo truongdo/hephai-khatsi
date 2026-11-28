@@ -24,6 +24,12 @@ function sampleRegistration(
     rejectionReason: overrides.rejectionReason ?? null,
     approvedBy: overrides.approvedBy ?? null,
     approvedAt: overrides.approvedAt ?? null,
+    participation: null,
+    room: null,
+    qrToken: null,
+    withdrawReason: null,
+    cancelledBy: null,
+    cancelledAt: null,
     createdAt: now,
     updatedAt: overrides.updatedAt ?? now,
   }

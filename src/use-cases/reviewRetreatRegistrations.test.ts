@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AuthClaims } from '#/domain/authClaims'
-import type { Retreat } from '#/domain/retreat'
+import {
+  DEFAULT_RETREAT_CERTIFICATE,
+  DEFAULT_RETREAT_DOI_TUONG,
+  type Retreat,
+} from '#/domain/retreat'
 import {
   retreatRegistrationId,
   type RetreatRegistration,
@@ -20,7 +24,13 @@ function sampleRetreat(overrides: Partial<Retreat> & Pick<Retreat, 'id' | 'orgUn
     name: 'Khóa tu hè',
     diaDiem: 'TX Trung Tâm',
     noiDung: 'Thiền',
-    doiTuongThamDu: 'Tăng ni',
+    loai: 'khac' as const,
+    code: 'abc123',
+    doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: 'Tăng ni' },
+    participatingOrgUnitIds: 'all' as const,
+    certificate: { ...DEFAULT_RETREAT_CERTIFICATE },
+    finalizedAt: null,
+    finishedAt: null,
     thoiGianBatDau: '2026-08-01T00:00:00.000Z',
     thoiGianKetThuc: '2026-08-07T00:00:00.000Z',
     dangKyMoTu: '2026-07-01T00:00:00.000Z',
@@ -51,6 +61,12 @@ function sampleRegistration(
     rejectionReason: overrides.rejectionReason ?? null,
     approvedBy: overrides.approvedBy ?? null,
     approvedAt: overrides.approvedAt ?? null,
+    participation: null,
+    room: null,
+    qrToken: null,
+    withdrawReason: null,
+    cancelledBy: null,
+    cancelledAt: null,
     createdAt: overrides.createdAt ?? NOW,
     updatedAt: overrides.updatedAt ?? NOW,
   }

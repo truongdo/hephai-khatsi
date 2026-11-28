@@ -37,6 +37,12 @@ function statusCopy(status: RetreatRegistration['status']): {
         body: m.registration_status_rejected_body(),
         color: 'clay',
       }
+    case 'cancelled':
+      return {
+        title: m.registration_status_cancelled_title(),
+        body: m.registration_status_cancelled_body(),
+        color: 'gray',
+      }
   }
 }
 

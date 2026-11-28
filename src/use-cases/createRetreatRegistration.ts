@@ -90,7 +90,8 @@ export async function createRetreatRegistration(
     id,
     retreatId: input.retreatId,
     memberId: input.memberId,
-    orgUnitId: retreat.orgUnitId,
+    // A hệ phái retreat has no org unit: the registration belongs to the member's.
+    orgUnitId: member.orgUnitId,
     registeredVia: input.registeredVia,
     registeredBy: input.registeredBy,
     extraAnswers: input.extraAnswers,
@@ -98,6 +99,12 @@ export async function createRetreatRegistration(
     rejectionReason: null,
     approvedBy: null,
     approvedAt: null,
+    participation: null,
+    room: null,
+    qrToken: null,
+    withdrawReason: null,
+    cancelledBy: null,
+    cancelledAt: null,
     createdAt: nowIso,
     updatedAt: nowIso,
   }

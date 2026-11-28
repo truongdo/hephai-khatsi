@@ -8,7 +8,7 @@ import {
   retreatDraft,
   secretary,
 } from '#/domain/authz/testFixtures'
-import type { Retreat } from '#/domain/retreat'
+import { DEFAULT_RETREAT_CERTIFICATE, DEFAULT_RETREAT_DOI_TUONG, type Retreat } from '#/domain/retreat'
 import { retreatToRow } from '../rows/retreat'
 import { clearData, insertStatement } from '../test/db'
 import { NOW, callData, expectDomainError, fullTableScans, queryPlansOf } from '../test/callData'
@@ -27,13 +27,16 @@ const FIELDS = {
   name: 'Khóa tu hè',
   diaDiem: 'TX Trung Tâm',
   noiDung: 'Thiền',
-  doiTuongThamDu: 'Tăng ni',
+  loai: 'khac',
+  doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: 'Tăng ni' },
   thoiGianBatDau: '2026-08-01T00:00:00.000Z',
   thoiGianKetThuc: '2026-08-07T00:00:00.000Z',
   dangKyMoTu: '2026-07-01T00:00:00.000Z',
   dangKyDongLuc: '2026-07-20T00:00:00.000Z',
-  extraFields: [{ key: 'size_ao', label: 'Cỡ áo', required: true }],
+  extraFields: [{ key: 'size_ao', label: 'Cỡ áo', kind: 'short_text', required: true }],
   quyenDangKy: 'both',
+  participatingOrgUnitIds: 'all',
+  certificate: { ...DEFAULT_RETREAT_CERTIFICATE },
 }
 
 beforeEach(async () => {
@@ -54,8 +57,33 @@ describe('retreats/create', () => {
       createdAt: NOW,
       updatedAt: NOW,
     })
+    expect(retreat).toMatchObject({ finalizedAt: null, finishedAt: null })
+    expect(retreat.code).toMatch(/^[0-9a-f]{6}$/)
     expect(await callData('retreats/get', { id: retreat.id })).toEqual(retreat)
     expect(await versionOf(retreat.id)).toBe(1)
+  })
+
+  it('maps the legacy doiTuongThamDu and defaults the lifecycle fields', async () => {
+    const { loai, doiTuong, participatingOrgUnitIds, certificate, ...legacyBase } = FIELDS
+    const retreat = await callData<Retreat>(
+      'retreats/create',
+      {
+        ...body,
+        fields: {
+          ...legacyBase,
+          doiTuongThamDu: 'Tăng ni',
+          extraFields: [{ key: 'size_ao', label: 'Cỡ áo', required: true }],
+        },
+      },
+      gdAdmin,
+    )
+    expect(retreat).toMatchObject({
+      loai: 'khac',
+      doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: 'Tăng ni' },
+      participatingOrgUnitIds: 'all',
+      certificate: DEFAULT_RETREAT_CERTIFICATE,
+      extraFields: [{ key: 'size_ao', label: 'Cỡ áo', kind: 'short_text', required: true }],
+    })
   })
 
   it('ignores a createdBy or status in the body', async () => {
@@ -210,7 +238,7 @@ describe('retreats/delete', () => {
     for (const caller of [gdAdmin, anon, kiemSoat]) {
       await expectDomainError(callData('retreats/delete', { id: 'r1' }, caller), 'FORBIDDEN')
     }
-    await seedRetreats(retreatDraft({ id: 'r2' }))
+    await seedRetreats(retreatDraft({ id: 'r2', code: 'c-r2' }))
     for (const caller of [anon, kiemSoat]) {
       await expectDomainError(callData('retreats/delete', { id: 'r2' }, caller), 'FORBIDDEN')
     }
@@ -230,11 +258,11 @@ describe('retreats/list', () => {
 
   async function seedFive(): Promise<void> {
     await seedRetreats(
-      retreatDraft({ id: 'a', updatedAt: at(1) }),
-      retreatDraft({ id: 'b', updatedAt: at(2), status: 'open' }),
-      retreatDraft({ id: 'c', updatedAt: at(3), orgUnitId: 'gd-ii' }),
-      retreatDraft({ id: 'd', updatedAt: at(4), orgUnitId: 'gd-ii', status: 'open' }),
-      retreatDraft({ id: 'e', updatedAt: at(5) }),
+      retreatDraft({ id: 'a', code: 'c-a', updatedAt: at(1) }),
+      retreatDraft({ id: 'b', code: 'c-b', updatedAt: at(2), status: 'open' }),
+      retreatDraft({ id: 'c', code: 'c-c', updatedAt: at(3), orgUnitId: 'gd-ii' }),
+      retreatDraft({ id: 'd', code: 'c-d', updatedAt: at(4), orgUnitId: 'gd-ii', status: 'open' }),
+      retreatDraft({ id: 'e', code: 'c-e', updatedAt: at(5) }),
     )
   }
 
@@ -263,7 +291,7 @@ describe('retreats/list', () => {
     const first = await callData<Page>('retreats/list', { limit: 2 }, hePhaiAdmin)
     expect(first.items.map((retreat) => retreat.id)).toEqual(['e', 'd'])
     expect(first.nextCursor).not.toBeNull()
-    await seedRetreats(retreatDraft({ id: 'new', updatedAt: at(9) }))
+    await seedRetreats(retreatDraft({ id: 'new', code: 'c-new', updatedAt: at(9) }))
     const second = await callData<Page>('retreats/list', { limit: 2, cursor: first.nextCursor }, hePhaiAdmin)
     expect(second.items.map((retreat) => retreat.id)).toEqual(['c', 'b'])
     const third = await callData<Page>('retreats/list', { limit: 2, cursor: second.nextCursor }, hePhaiAdmin)

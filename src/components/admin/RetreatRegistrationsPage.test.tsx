@@ -7,6 +7,7 @@ import { m } from '#/paraglide/messages'
 import type { RetreatRegistration } from '#/domain/retreatRegistration'
 import { theme } from '../../theme'
 import { RetreatRegistrationsPage } from './RetreatRegistrationsPage'
+import { DEFAULT_RETREAT_CERTIFICATE, DEFAULT_RETREAT_DOI_TUONG } from '#/domain/retreat'
 
 const retreat = {
   id: 'r1',
@@ -15,12 +16,18 @@ const retreat = {
   name: 'Khóa tu mùa hè',
   diaDiem: 'Chùa A',
   noiDung: 'Nội dung',
-  doiTuongThamDu: 'Tăng ni',
+  loai: 'khac' as const,
+  code: 'abc123',
+  doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: 'Tăng ni' },
+  participatingOrgUnitIds: 'all' as const,
+  certificate: { ...DEFAULT_RETREAT_CERTIFICATE },
+  finalizedAt: null,
+  finishedAt: null,
   thoiGianBatDau: '2026-08-01T08:00:00.000Z',
   thoiGianKetThuc: '2026-08-10T18:00:00.000Z',
   dangKyMoTu: '2026-07-01T00:00:00.000Z',
   dangKyDongLuc: '2026-07-31T23:59:00.000Z',
-  extraFields: [{ key: 'note', label: 'Ghi chú', required: false }],
+  extraFields: [{ key: 'note', label: 'Ghi chú', kind: 'short_text' as const, required: false }],
   quyenDangKy: 'both' as const,
   status: 'open' as const,
   createdBy: 'admin-uid',
@@ -148,6 +155,12 @@ function makeRegistration(
     rejectionReason: null,
     approvedBy: null,
     approvedAt: null,
+    participation: null,
+    room: null,
+    qrToken: null,
+    withdrawReason: null,
+    cancelledBy: null,
+    cancelledAt: null,
     createdAt: '2026-07-20T10:00:00.000Z',
     updatedAt: '2026-07-20T10:00:00.000Z',
     ...overrides,

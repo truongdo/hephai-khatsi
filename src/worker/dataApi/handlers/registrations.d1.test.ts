@@ -72,6 +72,12 @@ describe('registrations/create', () => {
       rejectionReason: null,
       approvedBy: null,
       approvedAt: null,
+      participation: null,
+      room: null,
+      qrToken: null,
+      withdrawReason: null,
+      cancelledBy: null,
+      cancelledAt: null,
       createdAt: IN_WINDOW,
       updatedAt: IN_WINDOW,
     })
@@ -176,7 +182,7 @@ describe('registrations/create', () => {
 
   it('requires the retreat’s extra answers', async () => {
     await clearData()
-    await seedRetreats(openRetreat({ extraFields: [{ key: 'size_ao', label: 'Cỡ áo', required: true }] }))
+    await seedRetreats(openRetreat({ extraFields: [{ key: 'size_ao', label: 'Cỡ áo', kind: 'short_text', required: true }] }))
     await seedMembers(memberDraft())
     await expectDomainError(callData('registrations/create', self, anon, IN_WINDOW), 'INVALID_INPUT')
     await expectDomainError(

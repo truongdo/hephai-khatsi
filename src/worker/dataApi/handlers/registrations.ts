@@ -72,7 +72,8 @@ async function create(ctx: DataContext, input: CreateInput): Promise<RetreatRegi
 
   const memberRow = await selectFirst<MemberRow>(db, 'SELECT * FROM members WHERE id = ?', [input.memberId])
   if (!memberRow) throw new DomainError('NOT_FOUND', 'Member not found')
-  assertMemberOrgMatches(memberFromRow(memberRow).orgUnitId, retreat.orgUnitId)
+  const member = memberFromRow(memberRow)
+  assertMemberOrgMatches(member.orgUnitId, retreat.orgUnitId)
   validateExtraAnswers(retreat.extraFields, input.extraAnswers)
 
   const id = retreatRegistrationId(input.retreatId, input.memberId)
@@ -83,7 +84,8 @@ async function create(ctx: DataContext, input: CreateInput): Promise<RetreatRegi
     id,
     retreatId: input.retreatId,
     memberId: input.memberId,
-    orgUnitId: retreat.orgUnitId,
+    // A hệ phái retreat has no org unit: the registration belongs to the member's.
+    orgUnitId: member.orgUnitId,
     registeredVia: input.registeredVia,
     registeredBy: input.registeredVia === 'proxy' ? (caller?.uid ?? null) : null,
     extraAnswers: input.extraAnswers,
@@ -91,6 +93,12 @@ async function create(ctx: DataContext, input: CreateInput): Promise<RetreatRegi
     rejectionReason: null,
     approvedBy: null,
     approvedAt: null,
+    participation: null,
+    room: null,
+    qrToken: null,
+    withdrawReason: null,
+    cancelledBy: null,
+    cancelledAt: null,
     createdAt: ctx.now,
     updatedAt: ctx.now,
   }

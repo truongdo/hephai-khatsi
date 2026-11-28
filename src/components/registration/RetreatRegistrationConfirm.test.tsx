@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { m } from '#/paraglide/messages'
 import { theme } from '../../theme'
 import { RetreatRegistrationConfirm } from './RetreatRegistrationConfirm'
+import { DEFAULT_RETREAT_CERTIFICATE, DEFAULT_RETREAT_DOI_TUONG } from '#/domain/retreat'
 
 const member = {
   id: 'm1',
@@ -42,12 +43,18 @@ const retreat = {
   name: 'Khóa tu mùa hè',
   diaDiem: 'Chùa A',
   noiDung: 'Nội dung',
-  doiTuongThamDu: 'Tăng ni',
+  loai: 'khac' as const,
+  code: 'abc123',
+  doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: 'Tăng ni' },
+  participatingOrgUnitIds: 'all' as const,
+  certificate: { ...DEFAULT_RETREAT_CERTIFICATE },
+  finalizedAt: null,
+  finishedAt: null,
   thoiGianBatDau: '2026-08-01T08:00:00.000Z',
   thoiGianKetThuc: '2026-08-10T18:00:00.000Z',
   dangKyMoTu: '2026-07-01T00:00:00.000Z',
   dangKyDongLuc: '2026-07-31T23:59:00.000Z',
-  extraFields: [{ key: 'note', label: 'Ghi chú', required: true }],
+  extraFields: [{ key: 'note', label: 'Ghi chú', kind: 'short_text' as const, required: true }],
   quyenDangKy: 'both' as const,
   status: 'open' as const,
   createdBy: 'admin-uid',

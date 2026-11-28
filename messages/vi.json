@@ -51,6 +51,8 @@
   "admin_retreats_status_draft": "Nháp",
   "admin_retreats_status_open": "Đang mở",
   "admin_retreats_status_closed": "Đã đóng",
+  "admin_retreats_status_finalized": "Đã chốt",
+  "admin_retreats_status_finished": "Đã kết thúc",
   "admin_retreats_load_more": "Tải thêm",
   "admin_retreats_form_title_create": "Thêm khóa tu",
   "admin_retreats_form_title_edit": "Chi tiết khóa tu",
@@ -106,6 +108,7 @@
   "admin_retreat_registrations_status_pending": "Chờ duyệt",
   "admin_retreat_registrations_status_approved": "Đã duyệt",
   "admin_retreat_registrations_status_rejected": "Từ chối",
+  "admin_retreat_registrations_status_cancelled": "Đã hủy",
   "admin_retreat_registrations_proxy_title": "Đăng ký hộ",
   "admin_retreat_registrations_proxy_search": "Tìm thành viên",
   "admin_retreat_registrations_proxy_pick_member": "Chọn thành viên",
@@ -654,12 +657,15 @@
   "registration_status_approved_body": "Đăng ký của bạn đã được chấp thuận.",
   "registration_status_rejected_title": "Từ chối",
   "registration_status_rejected_body": "Đăng ký của bạn không được chấp thuận.",
+  "registration_status_cancelled_title": "Đã hủy",
+  "registration_status_cancelled_body": "Đăng ký của bạn đã bị hủy.",
   "registration_status_rejection_reason_label": "Lý do",
   "registration_error_generic": "Có lỗi xảy ra. Vui lòng thử lại.",
   "registration_error_duplicate": "Bạn đã đăng ký khóa tu này rồi.",
   "registration_error_sangha_required": "Chọn giới bộ Tăng hoặc Ni",
   "registration_member_new_title": "Hồ sơ thành viên (mới)",
   "registration_member_new_sangha_label": "Giới bộ",
-  "registration_member_new_sangha_hint": "Chọn Tăng hoặc Ni để tạo hồ sơ mới."
+  "registration_member_new_sangha_hint": "Chọn Tăng hoặc Ni để tạo hồ sơ mới.",
+  "retreat_placeholder_coming_soon": "Tính năng đang được phát triển."
 }
 

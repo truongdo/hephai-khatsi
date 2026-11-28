@@ -23,10 +23,12 @@ import { QueryErrorAlert } from '#/components/admin/QueryErrorAlert'
 import { FormStickyActions } from '#/components/FormStickyActions'
 import { RepeatableFieldset } from '#/components/filler/RepeatableFieldset'
 import { canManageRetreats, isHePhaiScope } from '#/domain/authClaims'
-import type {
-  QuyenDangKy,
-  RetreatExtraField,
-  RetreatWritableFields,
+import {
+  DEFAULT_RETREAT_CERTIFICATE,
+  DEFAULT_RETREAT_DOI_TUONG,
+  type QuyenDangKy,
+  type RetreatExtraField,
+  type RetreatWritableFields,
 } from '#/domain/retreat'
 import { gmt7DateToIso, isoToGmt7Date } from '#/domain/gmt7Date'
 import { adminKeys } from '#/query/adminKeys'
@@ -51,6 +53,7 @@ const QUYEN_DANG_KY_OPTIONS: { value: QuyenDangKy; label: () => string }[] = [
 const EMPTY_EXTRA_FIELD: RetreatExtraField = {
   key: '',
   label: '',
+  kind: 'short_text',
   required: false,
 }
 
@@ -59,13 +62,16 @@ function emptyFields(): RetreatWritableFields {
     name: '',
     diaDiem: '',
     noiDung: '',
-    doiTuongThamDu: '',
+    loai: 'khac',
+    doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG },
     thoiGianBatDau: '',
     thoiGianKetThuc: '',
     dangKyMoTu: '',
     dangKyDongLuc: '',
     extraFields: [],
     quyenDangKy: 'both',
+    participatingOrgUnitIds: 'all',
+    certificate: { ...DEFAULT_RETREAT_CERTIFICATE },
   }
 }
 
@@ -348,19 +354,21 @@ export function RetreatFormPage({ mode, retreatId }: RetreatFormPageProps) {
 
             <Textarea
               label={m.admin_retreats_form_noi_dung()}
-              value={fields.noiDung}
+              value={fields.noiDung ?? ''}
               onChange={(event) =>
                 updateField('noiDung', event.currentTarget.value)
               }
               minRows={4}
-              required
             />
 
             <TextInput
               label={m.admin_retreats_form_doi_tuong_tham_du()}
-              value={fields.doiTuongThamDu}
+              value={fields.doiTuong.ghiChu}
               onChange={(event) =>
-                updateField('doiTuongThamDu', event.currentTarget.value)
+                updateField('doiTuong', {
+                  ...fields.doiTuong,
+                  ghiChu: event.currentTarget.value,
+                })
               }
               required
             />
