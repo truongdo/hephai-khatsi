@@ -10,4 +10,10 @@ export type RetreatOrgList = {
   returnNote: string | null
   decidedBy: string | null
   decidedAt: string | null
+  version: number
+}
+
+/** Effective status when no `retreat_org_lists` row exists yet. */
+export function effectiveOrgListStatus(status: OrgListStatus | null | undefined): OrgListStatus {
+  return status ?? 'chua_gui'
 }
