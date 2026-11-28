@@ -9,9 +9,10 @@ import {
  * Who sends a request to the data API: `null` when anonymous, otherwise the
  * Firebase user with the claims `parseAuthClaims` read from the ID token
  * (`claims` null for a signed-in user without a staff role, who is treated as a
- * filler). Legacy `{admin: true}` arrives here as `he_phai_admin`.
+ * filler). Legacy `{admin: true}` arrives here as `he_phai_admin`. `email`
+ * is the lowercased token email (retreat staff are assigned by email).
  */
-export type Caller = { uid: string; claims: AuthClaims | null } | null
+export type Caller = { uid: string; email: string | null; claims: AuthClaims | null } | null
 
 /** Whether an invite with this id exists (the rules' `exists(/invites/$(id))`). */
 export type InviteExists = (inviteId: string) => boolean
@@ -42,13 +43,21 @@ export function canWriteDirectory(caller: Caller): boolean {
   return caller?.claims != null && canManageDirectory(caller.claims)
 }
 
-/** The rules' `directoryOrgOk` / `retreatOrgOk` (identical). */
-export function directoryOrgOk(caller: Caller, orgUnitId: string): boolean {
+/**
+ * The rules' `directoryOrgOk` / `retreatOrgOk` (identical). A null org unit
+ * (a hệ phái retreat) is only within reach of the hệ phái scope.
+ */
+export function directoryOrgOk(caller: Caller, orgUnitId: string | null): boolean {
   if (isHePhaiScope(caller)) return true
   // A giáo đoàn admin token without an org unit matches nothing (the rules
   // error on the missing claim).
   const claimOrgUnitId = caller?.claims?.orgUnitId ?? null
-  return isGiaoDoanAdmin(caller) && claimOrgUnitId !== null && claimOrgUnitId === orgUnitId
+  return (
+    isGiaoDoanAdmin(caller) &&
+    claimOrgUnitId !== null &&
+    orgUnitId !== null &&
+    claimOrgUnitId === orgUnitId
+  )
 }
 
 /**

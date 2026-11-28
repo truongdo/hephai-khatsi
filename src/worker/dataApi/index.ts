@@ -6,7 +6,14 @@ import { auditLogRoutes } from './handlers/auditLogs'
 import { inviteRoutes } from './handlers/invites'
 import { memberRoutes } from './handlers/members'
 import { orgUnitRoutes } from './handlers/orgUnits'
+import { publicRetreatsRoutes } from './handlers/publicRetreats'
 import { registrationRoutes } from './handlers/registrations'
+import { retreatAttendanceRoutes } from './handlers/retreatAttendance'
+import { retreatCardsRoutes } from './handlers/retreatCards'
+import { retreatCertificatesRoutes } from './handlers/retreatCertificates'
+import { retreatExportsRoutes } from './handlers/retreatExports'
+import { retreatFinishRoutes } from './handlers/retreatFinish'
+import { retreatOrgListsRoutes } from './handlers/retreatOrgLists'
 import { retreatRoutes } from './handlers/retreats'
 import { statsRoutes } from './handlers/stats'
 import { templeRoutes } from './handlers/temples'
@@ -30,6 +37,13 @@ export const DATA_ROUTES: Record<string, DataRoute> = {
   ...templeRoutes,
   ...retreatRoutes,
   ...registrationRoutes,
+  ...publicRetreatsRoutes,
+  ...retreatOrgListsRoutes,
+  ...retreatExportsRoutes,
+  ...retreatCardsRoutes,
+  ...retreatAttendanceRoutes,
+  ...retreatFinishRoutes,
+  ...retreatCertificatesRoutes,
   ...auditLogRoutes,
   ...statsRoutes,
 }

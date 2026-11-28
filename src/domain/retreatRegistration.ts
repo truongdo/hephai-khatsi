@@ -1,7 +1,14 @@
 import { DomainError } from './errors'
 import type { QuyenDangKy, Retreat, RetreatExtraField } from './retreat'
 
-export type RegistrationStatus = 'pending' | 'approved' | 'rejected'
+export type RegistrationStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
+
+export type RegistrationParticipation =
+  | 'official'
+  | 'not_official'
+  | 'withdrawn'
+  | 'completed'
+  | 'not_passed'
 
 export type RegisteredVia = 'self' | 'proxy'
 
@@ -12,11 +19,18 @@ export type RetreatRegistration = {
   orgUnitId: string
   registeredVia: RegisteredVia
   registeredBy: string | null
-  extraAnswers: Record<string, string>
+  extraAnswers: Record<string, string | number | boolean>
   status: RegistrationStatus
   rejectionReason: string | null
   approvedBy: string | null
   approvedAt: string | null
+  participation: RegistrationParticipation | null
+  room: string | null
+  /** Never sent to staff lists except the cards routes. */
+  qrToken: string | null
+  withdrawReason: string | null
+  cancelledBy: string | null
+  cancelledAt: string | null
   createdAt: string
   updatedAt: string
 }
@@ -46,12 +60,18 @@ export function assertQuyenAllows(quyen: QuyenDangKy, via: RegisteredVia): void 
   }
 }
 
+/** @deprecated Prefer typed `validateExtraAnswers` in retreatRegistrationRules. */
 export function validateExtraAnswers(
   extraFields: RetreatExtraField[],
-  answers: Record<string, string>,
+  answers: Record<string, string | number | boolean>,
 ): void {
   for (const field of extraFields) {
-    if (field.required && !answers[field.key]?.trim()) {
+    if (!field.required) continue
+    const value = answers[field.key]
+    if (value === undefined || value === null || value === '') {
+      throw new DomainError('INVALID_INPUT', `Missing required answer: ${field.key}`)
+    }
+    if (typeof value === 'string' && !value.trim()) {
       throw new DomainError('INVALID_INPUT', `Missing required answer: ${field.key}`)
     }
   }
@@ -59,8 +79,9 @@ export function validateExtraAnswers(
 
 export function assertMemberOrgMatches(
   memberOrgUnitId: string,
-  retreatOrgUnitId: string,
+  retreatOrgUnitId: string | null,
 ): void {
+  if (retreatOrgUnitId == null) return
   if (memberOrgUnitId !== retreatOrgUnitId) {
     throw new DomainError('FORBIDDEN', 'Member org unit does not match retreat org unit')
   }

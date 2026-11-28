@@ -6,6 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - Repo root — the whole application (Hệ phái Khất sĩ admin + public filler/registration forms). All `pnpm` commands run from here.
 - `migrations/*.sql` — the D1 schema (`wrangler d1 migrations`); `0002_seed_org_units.sql` is generated (`pnpm db:seed-sql:org-units`).
+- Retreat-lifecycle migrations: `0004_retreat_lifecycle.sql` is the base (contract phase); later phases that need another index add `00<10+phase>_retreat_<slug>.sql` (phase 4 → `0014_…`, phase 8 → `0018_…`). Other migrations keep the next free number.
 - `docs/superpowers/specs/*-design.md` and `docs/superpowers/plans/*.md` — dated design specs and implementation plans for each feature; check these for the intent behind a feature before changing it.
 - `.cursor/rules/*.mdc` — project rules (summarized below).
 
@@ -53,6 +54,19 @@ routes / components → src/query (key factories + queryOptions)
 - Worker data API: router `src/worker/dataApi/index.ts`, handlers per table in `handlers/*.ts` (D1 tests in `*.d1.test.ts`), row ↔ domain mappers in `rows/`. Writes are one `db.batch` guarded by a `version` column (lost race → `CONFLICT` / 409; the client retries once) and sync Typesense in `ctx.waitUntil` (`searchSync.ts`). Routes outside the data API (photos, docs, search, directory-role) read D1 through `src/worker/recordSource.ts`.
 - Paginate lists with the opaque `cursor` the Worker returns (never offsets); stats come from one request (`stats/*`); set an intentional `staleTime`; invalidate targeted keys after mutations; seed detail cache from list data via `setQueryData`.
 - Lists that need ordering rely on denormalized sort-key columns (computed in the Worker with `domain/listSortKeys.ts`, `haLapSortKey.ts`) and SQL indexes in `migrations/`; a new sorted/filtered query needs an index in a new migration and an `EXPLAIN QUERY PLAN` check in its D1 test.
+
+### Retreat lifecycle (khóa tu)
+
+Schema in `migrations/0004_retreat_lifecycle.sql`; domain rules in `src/domain/retreat*.ts` (pure, tested).
+
+- **Retreat status**: `draft → open ⇄ closed → finalized → finished` (transitions in `retreatLifecycle.ts`; no step back after `finalized`). `open` accepts registrations; `finalized` freezes the attendee list (only địa điểm, nội dung, future sessions, staff and certificate stay editable); `finished` is view-only. The detail step bar shows a `finalized` retreat whose dates include today (GMT+7) as `ongoing` (display only, not stored). `retreats.type` is `giao_doan` or `he_phai` (`org_unit_id` is null for `he_phai`); `loai` (kind), `code` (public link code) and `doiTuong`/`certificate` settings are columns of `retreats`.
+- **Registration status** (`retreat_registrations.status`): `pending | approved | rejected | cancelled`. After finalize, `participation` is `official | not_official | withdrawn | completed | not_passed` (null before); `room` and `qr_token` (attendance QR) are set on finalize.
+- **Org list status** (`retreat_org_lists.status`, one row per retreat × org unit): `chua_gui → da_gui → da_nhan | da_tra_lai` (a returned list can be sent again); the hệ phái side accepts or returns.
+- **Attendance method** (`retreat_attendance.method`): `qr | name | manual`.
+- **New tables**: `retreat_org_lists`, `retreat_sessions` (buổi `sang|chieu|toi|khac` per date), `retreat_staff` (attendance staff by email), `retreat_attendance` (unique per session × registration), `retreat_actions` (audit trail: send/accept/return/finalize/withdraw/reissue_qr/attendance_edit/finish/cancel_registration), `retreat_certificates` (number is the primary key; one per registration), `member_retreat_history` (per member × retreat, written on finish), `member_sessions` (hashed token of a member signed in on `/k`), `verification_attempts` (rate limit for member verification). `members.tho_gioi_ty_kheo_year` is derived with the other sort fields in `listSortKeys.ts`.
+- **Worker**: the handler maps are split per concern (`publicRetreats`, `retreatOrgLists`, `retreatExports`, `retreatCards`, `retreatAttendance`, `retreatFinish`, `retreatCertificates`) and spread into `DATA_ROUTES`. Public member routes (`/k`) call `requireMemberSession(ctx, body)` (`dataApi/memberSession.ts`) with the `sessionToken` from the body; a missing or expired session is `UNAUTHORIZED`.
+- **Routes**: `/admin/retreats/$id/{summary,cards,attendance,finish}`, `/admin/diem-danh`, `/k`, `/k/cua-toi` and `/cn/$so` (certificate lookup by number) — public member pages `/k/*` and `/cn/$so` need no Firebase sign-in.
+- **QR**: `qrcode` renders card/certificate QR codes, `qr-scanner` reads them on the attendance screen.
 
 ### Auth & roles
 

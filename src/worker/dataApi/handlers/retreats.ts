@@ -2,10 +2,18 @@ import { canListDirectory } from '#/domain/authz/caller'
 import { canCreateRetreat, canDeleteRetreat, canUpdateRetreat } from '#/domain/authz/retreats'
 import { DomainError } from '#/domain/errors'
 import {
+  DEFAULT_RETREAT_CERTIFICATE,
+  DEFAULT_RETREAT_DOI_TUONG,
+  RETREAT_LOAI_VALUES,
+  RETREAT_STATUSES,
   validateRetreatFields,
   type QuyenDangKy,
   type Retreat,
+  type RetreatCertificate,
+  type RetreatDoiTuong,
   type RetreatExtraField,
+  type RetreatExtraFieldKind,
+  type RetreatMinGiaoPham,
   type RetreatStatus,
   type RetreatWritableFields,
 } from '#/domain/retreat'
@@ -14,10 +22,13 @@ import {
   enumField,
   isPlainObject,
   objectField,
+  optionalBooleanField,
   optionalEnumField,
   optionalIntField,
+  optionalObjectField,
   optionalStringField,
   stringField,
+  stringArrayField,
   type Body,
 } from '../input'
 import { eq, listPage } from '../listPage'
@@ -36,11 +47,23 @@ import {
 
 // Ports of the RetreatStore methods of src/repositories/retreatRepo.ts.
 
-const RETREAT_STATUSES: readonly RetreatStatus[] = ['draft', 'open', 'closed']
+// Only open / close go through `retreats/set-status` for now; finalize and finish need their own steps.
+const SET_STATUS_VALUES: readonly RetreatStatus[] = ['draft', 'open', 'closed']
 const QUYEN_DANG_KY: readonly QuyenDangKy[] = ['tu_dang_ky', 'proxy_only', 'both']
 const DEFAULT_PAGE_SIZE = 25
 const MAX_PAGE_SIZE = 100
 const MAX_EXTRA_FIELDS = 50
+const MAX_PARTICIPATING_ORG_UNITS = 200
+const EXTRA_FIELD_KINDS: readonly RetreatExtraFieldKind[] = [
+  'short_text',
+  'paragraph',
+  'number',
+  'date',
+  'boolean',
+  'single_choice',
+]
+const GIOI_BO_VALUES: readonly RetreatDoiTuong['gioiBo'][] = ['both', 'tang', 'ni']
+const MIN_GIAO_PHAM_VALUES: readonly RetreatMinGiaoPham[] = ['sa_di', 'ty_kheo', 'dai_duc', 'thuong_toa']
 
 type StoredRetreat = { retreat: Retreat; version: number }
 
@@ -63,6 +86,12 @@ async function writeUpdate(ctx: DataContext, before: StoredRetreat, after: Retre
   ])
 }
 
+/** Short code for certificate numbers (unique column; a clash fails the insert). */
+function newRetreatCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(3))
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
 async function create(
   ctx: DataContext,
   input: { orgUnitId: string; fields: RetreatWritableFields },
@@ -72,7 +101,10 @@ async function create(
     id: newRecordId(),
     type: 'giao_doan',
     orgUnitId: input.orgUnitId,
+    code: newRetreatCode(),
     status: 'draft',
+    finalizedAt: null,
+    finishedAt: null,
     // The creator is the caller, not a body field.
     createdBy: ctx.caller?.uid ?? '',
     createdAt: ctx.now,
@@ -106,7 +138,7 @@ async function update(
   return retreat
 }
 
-/** Allowed transitions are checked by authz (draft/closed → open, open → closed). */
+/** Allowed transitions are checked by authz (see `isValidStatusTransition`). */
 async function setStatus(
   ctx: DataContext,
   input: { id: string; status: RetreatStatus },
@@ -159,15 +191,57 @@ function parseExtraFields(fields: Body): RetreatExtraField[] {
     if (typeof field.key !== 'string' || typeof field.label !== 'string' || typeof field.required !== 'boolean') {
       throw new DomainError('INVALID_INPUT', 'extraFields items need key, label and required')
     }
-    return { key: field.key, label: field.label, required: field.required }
+    const kind = optionalEnumField(field, 'kind', EXTRA_FIELD_KINDS) ?? 'short_text'
+    const options = field.options === undefined ? undefined : stringArrayField(field, 'options', MAX_EXTRA_FIELDS)
+    return { key: field.key, label: field.label, kind, required: field.required, ...(options && { options }) }
   })
 }
 
-const TEXT_FIELDS = [
+function nullableIntField(body: Body, key: string, max: number): number | null {
+  return optionalIntField(body, key, { min: 0, max }) ?? null
+}
+
+/** `doiTuong`, or the legacy free-text `doiTuongThamDu` as its `ghiChu`. */
+function parseDoiTuong(fields: Body): RetreatDoiTuong {
+  const doiTuong = optionalObjectField(fields, 'doiTuong')
+  if (!doiTuong) {
+    const legacy = fields.doiTuongThamDu
+    return { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: typeof legacy === 'string' ? legacy : '' }
+  }
+  if (typeof doiTuong.ghiChu !== 'string') {
+    throw new DomainError('INVALID_INPUT', 'fields.doiTuong.ghiChu must be a string')
+  }
+  return {
+    gioiBo: enumField(doiTuong, 'gioiBo', GIOI_BO_VALUES),
+    minGiaoPham: optionalEnumField(doiTuong, 'minGiaoPham', MIN_GIAO_PHAM_VALUES) ?? null,
+    minHaLap: nullableIntField(doiTuong, 'minHaLap', 200),
+    ghiChu: doiTuong.ghiChu,
+  }
+}
+
+function parseCertificate(fields: Body): RetreatCertificate {
+  const certificate = optionalObjectField(fields, 'certificate')
+  if (!certificate) return { ...DEFAULT_RETREAT_CERTIFICATE }
+  if (certificate.signerName !== undefined && typeof certificate.signerName !== 'string') {
+    throw new DomainError('INVALID_INPUT', 'fields.certificate.signerName must be a string')
+  }
+  return {
+    enabled: optionalBooleanField(certificate, 'enabled') ?? DEFAULT_RETREAT_CERTIFICATE.enabled,
+    minRatePct: optionalIntField(certificate, 'minRatePct', { min: 0, max: 100 }) ?? DEFAULT_RETREAT_CERTIFICATE.minRatePct,
+    signerName: certificate.signerName ?? '',
+    signatureImagePath: optionalStringField(certificate, 'signatureImagePath') ?? null,
+    sealImagePath: optionalStringField(certificate, 'sealImagePath') ?? null,
+  }
+}
+
+function parseParticipatingOrgUnitIds(fields: Body): Retreat['participatingOrgUnitIds'] {
+  if (fields.participatingOrgUnitIds == null || fields.participatingOrgUnitIds === 'all') return 'all'
+  return stringArrayField(fields, 'participatingOrgUnitIds', MAX_PARTICIPATING_ORG_UNITS)
+}
+
+const REQUIRED_TEXT_FIELDS = [
   'name',
   'diaDiem',
-  'noiDung',
-  'doiTuongThamDu',
   'thoiGianBatDau',
   'thoiGianKetThuc',
   'dangKyMoTu',
@@ -178,17 +252,25 @@ const TEXT_FIELDS = [
 function parseFields(body: Body): RetreatWritableFields {
   const fields = objectField(body, 'fields')
   const text = Object.fromEntries(
-    TEXT_FIELDS.map((key) => {
+    REQUIRED_TEXT_FIELDS.map((key) => {
       if (typeof fields[key] !== 'string') {
         throw new DomainError('INVALID_INPUT', `fields.${key} must be a string`)
       }
       return [key, fields[key]]
     }),
-  ) as Record<(typeof TEXT_FIELDS)[number], string>
+  ) as Record<(typeof REQUIRED_TEXT_FIELDS)[number], string>
+  if (fields.noiDung !== undefined && typeof fields.noiDung !== 'string') {
+    throw new DomainError('INVALID_INPUT', 'fields.noiDung must be a string')
+  }
   return {
     ...text,
+    ...(fields.noiDung !== undefined && { noiDung: fields.noiDung }),
+    loai: optionalEnumField(fields, 'loai', RETREAT_LOAI_VALUES) ?? 'khac',
+    doiTuong: parseDoiTuong(fields),
     extraFields: parseExtraFields(fields),
     quyenDangKy: enumField(fields, 'quyenDangKy', QUYEN_DANG_KY),
+    participatingOrgUnitIds: parseParticipatingOrgUnitIds(fields),
+    certificate: parseCertificate(fields),
   }
 }
 
@@ -212,7 +294,7 @@ export const retreatRoutes: Record<string, DataRoute> = {
     update,
   ),
   'retreats/set-status': route(
-    (body) => ({ id: stringField(body, 'id'), status: enumField(body, 'status', RETREAT_STATUSES) }),
+    (body) => ({ id: stringField(body, 'id'), status: enumField(body, 'status', SET_STATUS_VALUES) }),
     setStatus,
   ),
   'retreats/delete': route((body) => ({ id: stringField(body, 'id') }), deleteRetreat),

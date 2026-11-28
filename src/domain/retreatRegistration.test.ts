@@ -50,7 +50,7 @@ describe('assertQuyenAllows', () => {
 describe('validateExtraAnswers', () => {
   it('requires required keys', () => {
     expect(() =>
-      validateExtraAnswers([{ key: 'room', label: 'Phòng', required: true }], {}),
+      validateExtraAnswers([{ key: 'room', label: 'Phòng', kind: 'short_text', required: true }], {}),
     ).toThrow(DomainError)
   })
 })

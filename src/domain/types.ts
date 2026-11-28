@@ -86,6 +86,8 @@ export type Member = {
   ngayHaCapHaLap?: string
   /** Computed: rank + ordination dates for hạ-lạp sorting. */
   sapXepHaLap?: string
+  /** Computed: year of thọ giới Tỳ-kheo / Tỳ-kheo-ni for retreat attendee sort. */
+  thoGioiTyKheoYear?: number | null
   bonSu?: string
   hePhaiGoc?: string
   giaoDoanGoc?: string

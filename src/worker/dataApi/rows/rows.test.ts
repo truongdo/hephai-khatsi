@@ -1,5 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_RETREAT_CERTIFICATE,
+  DEFAULT_RETREAT_DOI_TUONG,
+} from '#/domain/retreat'
+import { buildMemberDerivedSortFields } from '#/domain/listSortKeys'
 import { ORG_UNIT_SEED } from '#/domain/orgUnitSeed'
 import type { RetreatRegistration } from '#/domain/retreatRegistration'
 import type { Member, Temple } from '#/domain/types'
@@ -7,7 +12,9 @@ import {
   auditLog,
   fillerInvite,
   fullMember,
+  cancelledRegistration,
   fullTemple,
+  heLapRetreat,
   minimalMember,
   minimalTemple,
   pendingSelfRegistration,
@@ -49,7 +56,24 @@ describe('member rows', () => {
       ha_lap_tab_rank: 'ni_su',
       tinh_trang: 'sinh_hoat',
       directory_role: 'giao_doan_admin',
+      tho_gioi_ty_kheo_year: 2001,
     })
+  })
+
+  it('keeps thoGioiTyKheoYear in its column, not the data JSON', () => {
+    const data = JSON.parse(memberToRow(fullMember).data) as Record<string, unknown>
+    expect(data).not.toHaveProperty('thoGioiTyKheoYear')
+    expect(memberToRow(minimalMember).tho_gioi_ty_kheo_year).toBeNull()
+    expect(memberFromRow(memberToRow(minimalMember))).not.toHaveProperty('thoGioiTyKheoYear')
+  })
+
+  it('writes the thọ giới year derived from the precept dates', () => {
+    const member: Member = {
+      ...minimalMember,
+      gioiTyKheo: { ngayGh: '1990-04-08', ngayHePhai: '1991-04-15' },
+    }
+    const derived = { ...member, ...buildMemberDerivedSortFields(member, 'Giáo đoàn I') }
+    expect(memberToRow(derived).tho_gioi_ty_kheo_year).toBe(1991)
   })
 
   it('keeps column fields out of the data JSON', () => {
@@ -166,8 +190,68 @@ describe('audit log rows', () => {
 })
 
 describe('retreat rows', () => {
-  it('round-trips a retreat', () => {
-    expect(retreatFromRow(retreatToRow(retreat))).toEqual(retreat)
+  it.each([
+    ['giao_doan', retreat],
+    ['he_phai', heLapRetreat],
+  ])('round-trips a %s retreat', (_, fixture) => {
+    expect(retreatFromRow(retreatToRow(fixture))).toEqual(fixture)
+  })
+
+  it('fills the column fields and keeps them out of the data JSON', () => {
+    const row = retreatToRow(heLapRetreat)
+    expect(row).toMatchObject({
+      org_unit_id: null,
+      loai: 'boi_duong_toan_he_phai',
+      code: 'hp7c8d',
+      start_date: '2026-08-01',
+      end_date: '2026-08-07',
+      finalized_at: '2026-07-21T00:00:00.000Z',
+      finished_at: null,
+    })
+    const data = JSON.parse(row.data) as Record<string, unknown>
+    for (const key of ['loai', 'code', 'finalizedAt', 'finishedAt', 'orgUnitId', 'status']) {
+      expect(data).not.toHaveProperty(key)
+    }
+    expect(data).toHaveProperty('thoiGianBatDau', heLapRetreat.thoiGianBatDau)
+  })
+
+  it('reads legacy data written before the lifecycle', () => {
+    const {
+      doiTuong: _doiTuong,
+      certificate: _certificate,
+      participatingOrgUnitIds: _participating,
+      extraFields: _extraFields,
+      ...current
+    } = JSON.parse(retreatToRow(retreat).data) as Record<string, unknown>
+    const legacy = {
+      ...current,
+      doiTuongThamDu: 'Tăng ni',
+      extraFields: [{ key: 'size_ao', label: 'Cỡ áo', required: true }],
+    }
+    const read = retreatFromRow({ ...retreatToRow(retreat), data: JSON.stringify(legacy) })
+    expect(read).toEqual({
+      ...retreat,
+      doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: 'Tăng ni' },
+      extraFields: [{ key: 'size_ao', label: 'Cỡ áo', kind: 'short_text', required: true }],
+      participatingOrgUnitIds: 'all',
+      certificate: DEFAULT_RETREAT_CERTIFICATE,
+    })
+    expect(read).not.toHaveProperty('doiTuongThamDu')
+  })
+
+  it('prefers doiTuong over legacy doiTuongThamDu and keeps the extra field kind', () => {
+    const current = JSON.parse(retreatToRow(heLapRetreat).data) as Record<string, unknown>
+    const read = retreatFromRow({
+      ...retreatToRow(heLapRetreat),
+      data: JSON.stringify({
+        ...current,
+        doiTuong: { gioiBo: 'ni', minGiaoPham: 'ty_kheo', minHaLap: 5, ghiChu: '' },
+        doiTuongThamDu: 'ignored',
+        extraFields: [{ key: 'ngay', label: 'Ngày', kind: 'date', required: false }],
+      }),
+    })
+    expect(read.doiTuong).toEqual({ gioiBo: 'ni', minGiaoPham: 'ty_kheo', minHaLap: 5, ghiChu: '' })
+    expect(read.extraFields).toEqual([{ key: 'ngay', label: 'Ngày', kind: 'date', required: false }])
   })
 })
 
@@ -175,7 +259,29 @@ describe('registration rows', () => {
   it.each([
     ['pending self', pendingSelfRegistration],
     ['rejected proxy', rejectedProxyRegistration],
+    ['cancelled withdrawn', cancelledRegistration],
   ])('round-trips a %s registration', (_, registration) => {
+    expect(registrationFromRow(registrationToRow(registration))).toEqual(registration)
+  })
+
+  it('keeps the lifecycle fields in columns, and only extraAnswers in data', () => {
+    const row = registrationToRow(cancelledRegistration)
+    expect(row).toMatchObject({
+      participation: 'withdrawn',
+      room: 'A1',
+      qr_token: 'qr-token-1',
+      withdraw_reason: 'Bệnh',
+      cancelled_by: 'admin-1',
+      cancelled_at: '2026-07-10T00:00:00.000Z',
+    })
+    expect(JSON.parse(row.data)).toEqual({ extraAnswers: cancelledRegistration.extraAnswers })
+  })
+
+  it('round-trips typed extra answers', () => {
+    const registration = {
+      ...pendingSelfRegistration,
+      extraAnswers: { size_ao: 'M', so_nguoi: 2, an_chay: true },
+    }
     expect(registrationFromRow(registrationToRow(registration))).toEqual(registration)
   })
 

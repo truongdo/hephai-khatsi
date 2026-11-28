@@ -31,12 +31,16 @@ const STATUS_OPTIONS: { value: RetreatStatus; label: () => string }[] = [
   { value: 'draft', label: () => m.admin_retreats_status_draft() },
   { value: 'open', label: () => m.admin_retreats_status_open() },
   { value: 'closed', label: () => m.admin_retreats_status_closed() },
+  { value: 'finalized', label: () => m.admin_retreats_status_finalized() },
+  { value: 'finished', label: () => m.admin_retreats_status_finished() },
 ]
 
 const STATUS_COLOR: Record<RetreatStatus, string> = {
   draft: 'jade',
   open: 'teal',
   closed: 'clay',
+  finalized: 'teal',
+  finished: 'gray',
 }
 
 function statusLabel(status: RetreatStatus): string {
@@ -47,6 +51,10 @@ function statusLabel(status: RetreatStatus): string {
       return m.admin_retreats_status_open()
     case 'closed':
       return m.admin_retreats_status_closed()
+    case 'finalized':
+      return m.admin_retreats_status_finalized()
+    case 'finished':
+      return m.admin_retreats_status_finished()
   }
 }
 
@@ -256,7 +264,7 @@ export function RetreatsListPage() {
                     </TextLink>
                   </Table.Td>
                   <Table.Td>
-                    {emptyCell(orgUnitNameById.get(retreat.orgUnitId))}
+                    {emptyCell(retreat.orgUnitId ? orgUnitNameById.get(retreat.orgUnitId) : undefined)}
                   </Table.Td>
                   <Table.Td>
                     {formatDateRange(

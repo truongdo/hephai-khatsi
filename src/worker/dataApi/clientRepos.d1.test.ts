@@ -4,7 +4,11 @@ import { createDataApiClient } from '#/data/apiClient'
 import type { Caller } from '#/domain/authz/caller'
 import { gdAdmin, hePhaiAdmin } from '#/domain/authz/testFixtures'
 import { DomainError } from '#/domain/errors'
-import type { RetreatWritableFields } from '#/domain/retreat'
+import {
+  DEFAULT_RETREAT_CERTIFICATE,
+  DEFAULT_RETREAT_DOI_TUONG,
+  type RetreatWritableFields,
+} from '#/domain/retreat'
 import type { RetreatRegistration } from '#/domain/retreatRegistration'
 import { createD1ListAuditLogs } from '#/repositories/d1/auditLogRepo'
 import { createD1InviteRepo } from '#/repositories/d1/inviteRepo'
@@ -283,13 +287,16 @@ describe('retreats and registrations', () => {
     name: 'Khóa tu',
     diaDiem: 'TX Trung Tâm',
     noiDung: 'Thiền',
-    doiTuongThamDu: 'Tăng ni',
+    loai: 'khac' as const,
+    doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: 'Tăng ni' },
     thoiGianBatDau: new Date(Date.now() + 10 * day).toISOString(),
     thoiGianKetThuc: new Date(Date.now() + 12 * day).toISOString(),
     dangKyMoTu: new Date(Date.now() - day).toISOString(),
     dangKyDongLuc: new Date(Date.now() + 5 * day).toISOString(),
     extraFields: [],
     quyenDangKy: 'both',
+    participatingOrgUnitIds: 'all' as const,
+    certificate: { ...DEFAULT_RETREAT_CERTIFICATE },
   }
 
   it('creates, opens, registers and reviews; only drafts can be deleted', async () => {

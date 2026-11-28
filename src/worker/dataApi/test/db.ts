@@ -4,6 +4,15 @@ import type { ColumnValue } from '../rows/rowValues'
 // Children before parents, so foreign keys allow the deletes. org_units keeps
 // the seed from migrations/0002.
 const DATA_TABLES = [
+  'retreat_attendance',
+  'retreat_certificates',
+  'retreat_actions',
+  'retreat_staff',
+  'retreat_sessions',
+  'retreat_org_lists',
+  'member_retreat_history',
+  'member_sessions',
+  'verification_attempts',
   'retreat_registrations',
   'retreats',
   'audit_logs',

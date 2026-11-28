@@ -1,5 +1,9 @@
 import type { AuditLogEntry } from '#/domain/auditLog'
-import type { Retreat } from '#/domain/retreat'
+import {
+  DEFAULT_RETREAT_CERTIFICATE,
+  DEFAULT_RETREAT_DOI_TUONG,
+  type Retreat,
+} from '#/domain/retreat'
 import type { RetreatRegistration } from '#/domain/retreatRegistration'
 import type { Invite, Member, Temple } from '#/domain/types'
 
@@ -48,6 +52,7 @@ export const fullMember: Member = {
   giaoPhamGiaoHoi: { rank: 'ni_su', namTienPhong: 2015 },
   giaoPhamHePhai: { rank: 'ni_su', namTienPhong: 2016 },
   orgUnitName: 'Ni giới Giáo đoàn I',
+  thoGioiTyKheoYear: 2001,
   giaoPhamHePhaiRankOrder: 3,
   haLapTabRank: 'ni_su',
   haLap: 24,
@@ -134,17 +139,23 @@ export const retreat: Retreat = {
   id: 'retreat-1',
   type: 'giao_doan',
   orgUnitId: 'gd-i',
+  loai: 'khac',
+  code: 'hea1b2',
   name: 'Khóa tu hè',
   diaDiem: 'TX Trung Tâm',
   noiDung: 'Thiền',
-  doiTuongThamDu: 'Tăng ni',
+  doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: 'Tăng ni' },
   thoiGianBatDau: '2026-08-01T00:00:00.000Z',
   thoiGianKetThuc: '2026-08-07T00:00:00.000Z',
   dangKyMoTu: '2026-07-01T00:00:00.000Z',
   dangKyDongLuc: '2026-07-20T00:00:00.000Z',
-  extraFields: [{ key: 'size_ao', label: 'Cỡ áo', required: true }],
+  extraFields: [{ key: 'size_ao', label: 'Cỡ áo', kind: 'short_text', required: true }],
   quyenDangKy: 'both',
+  participatingOrgUnitIds: 'all',
+  certificate: { ...DEFAULT_RETREAT_CERTIFICATE },
   status: 'open',
+  finalizedAt: null,
+  finishedAt: null,
   createdBy: 'admin-1',
   createdAt: '2026-06-19T10:00:00.000Z',
   updatedAt: '2026-06-20T10:00:00.000Z',
@@ -162,6 +173,12 @@ export const pendingSelfRegistration: RetreatRegistration = {
   rejectionReason: null,
   approvedBy: null,
   approvedAt: null,
+  participation: null,
+  room: null,
+  qrToken: null,
+  withdrawReason: null,
+  cancelledBy: null,
+  cancelledAt: null,
   createdAt: '2026-07-05T00:00:00.000Z',
   updatedAt: '2026-07-05T00:00:00.000Z',
 }
@@ -178,6 +195,32 @@ export const rejectedProxyRegistration: RetreatRegistration = {
   approvedBy: 'admin-1',
   approvedAt: '2026-07-06T00:00:00.000Z',
   updatedAt: '2026-07-06T00:00:00.000Z',
+}
+
+export const heLapRetreat: Retreat = {
+  ...retreat,
+  id: 'retreat-hp',
+  type: 'he_phai',
+  orgUnitId: null,
+  loai: 'boi_duong_toan_he_phai',
+  code: 'hp7c8d',
+  participatingOrgUnitIds: ['gd-i', 'ni-gd-i'],
+  certificate: { ...DEFAULT_RETREAT_CERTIFICATE, enabled: true, signerName: 'HT. Thích A' },
+  status: 'finalized',
+  finalizedAt: '2026-07-21T00:00:00.000Z',
+}
+
+export const cancelledRegistration: RetreatRegistration = {
+  ...pendingSelfRegistration,
+  id: 'retreat-1_gd-i_tang_000000000001',
+  memberId: 'gd-i_tang_000000000001',
+  status: 'cancelled',
+  participation: 'withdrawn',
+  room: 'A1',
+  qrToken: 'qr-token-1',
+  withdrawReason: 'Bệnh',
+  cancelledBy: 'admin-1',
+  cancelledAt: '2026-07-10T00:00:00.000Z',
 }
 
 export const auditLog: AuditLogEntry = {

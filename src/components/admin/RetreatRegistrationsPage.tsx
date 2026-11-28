@@ -48,6 +48,7 @@ const REGISTRATION_STATUS_COLOR: Record<RegistrationStatus, string> = {
   pending: 'jade',
   approved: 'teal',
   rejected: 'clay',
+  cancelled: 'gray',
 }
 
 function registrationStatusLabel(status: RegistrationStatus): string {
@@ -58,6 +59,8 @@ function registrationStatusLabel(status: RegistrationStatus): string {
       return m.admin_retreat_registrations_status_approved()
     case 'rejected':
       return m.admin_retreat_registrations_status_rejected()
+    case 'cancelled':
+      return m.admin_retreat_registrations_status_cancelled()
   }
 }
 
@@ -242,7 +245,8 @@ export function RetreatRegistrationsPage({ retreatId }: { retreatId: string }) {
 
   const searchMutation = useMutation({
     mutationFn: async () => {
-      if (!claims || !retreat.data) {
+      // Hệ phái retreats have no org unit to search in yet.
+      if (!claims || !retreat.data || retreat.data.orgUnitId === null) {
         throw new Error('Missing search context')
       }
       const invite = await ensureRetreatRegistrationInvite(claims, {

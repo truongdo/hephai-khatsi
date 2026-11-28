@@ -51,10 +51,11 @@ export function isHePhaiAdmin(claims: AuthClaims): boolean {
 
 export function canAccessOrgUnit(
   claims: AuthClaims,
-  orgUnitId: string,
+  orgUnitId: string | null,
 ): boolean {
   if (isHePhaiScope(claims)) return true
-  return claims.orgUnitId === orgUnitId
+  // A null org unit is a hệ phái-owned record.
+  return orgUnitId !== null && claims.orgUnitId === orgUnitId
 }
 
 export function canManageDirectory(claims: AuthClaims): boolean {

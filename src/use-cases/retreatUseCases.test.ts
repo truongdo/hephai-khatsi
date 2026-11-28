@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { AuthClaims } from '#/domain/authClaims'
 import { DomainError } from '#/domain/errors'
-import type { Retreat, RetreatStatus, RetreatWritableFields } from '#/domain/retreat'
+import {
+  DEFAULT_RETREAT_CERTIFICATE,
+  DEFAULT_RETREAT_DOI_TUONG,
+  type Retreat,
+  type RetreatStatus,
+  type RetreatWritableFields,
+} from '#/domain/retreat'
 import type { AdminListPage, ListRetreatsAdminInput } from '#/repositories/adminListTypes'
 import type { CreateRetreatInput, RetreatStore } from '#/repositories/retreatRepo'
 import { createRetreat } from './createRetreat'
@@ -14,13 +20,16 @@ const validFields = (): RetreatWritableFields => ({
   name: 'Khóa tu hè',
   diaDiem: 'TX Trung Tâm',
   noiDung: 'Thiền',
-  doiTuongThamDu: 'Tăng ni',
+  loai: 'khac' as const,
+  doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: 'Tăng ni' },
   thoiGianBatDau: '2026-08-01T00:00:00.000Z',
   thoiGianKetThuc: '2026-08-07T00:00:00.000Z',
   dangKyMoTu: '2026-07-01T00:00:00.000Z',
   dangKyDongLuc: '2026-07-20T00:00:00.000Z',
-  extraFields: [{ key: 'phong', label: 'Phòng', required: false }],
+  extraFields: [{ key: 'phong', label: 'Phòng', kind: 'short_text' as const, required: false }],
   quyenDangKy: 'both',
+  participatingOrgUnitIds: 'all' as const,
+  certificate: { ...DEFAULT_RETREAT_CERTIFICATE },
 })
 
 function listInMemory(
@@ -60,7 +69,10 @@ function createMemoryRetreatStore(): RetreatStore & { retreats: Map<string, Retr
         id: `retreat-${counter}`,
         type: 'giao_doan',
         orgUnitId: input.orgUnitId,
+        code: `code-${counter}`,
         status: 'draft',
+        finalizedAt: null,
+        finishedAt: null,
         createdBy: input.createdBy,
         createdAt: now,
         updatedAt: now,
