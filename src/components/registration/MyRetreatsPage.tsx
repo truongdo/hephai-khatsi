@@ -1,11 +1,13 @@
 import { Alert, Badge, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { formatDateRange, formatGmt7Date } from '#/components/admin/retreat/retreatLabels'
+import { ElectronicCard } from '#/components/registration/myRetreats/ElectronicCard'
 import type { MemberRegistrationDisplayStatus } from '#/domain/memberRegistrationDisplay'
 import { m } from '#/paraglide/messages'
 import type { MyRetreatListItem } from '#/repositories/publicRetreatRepo'
 
 export type MyRetreatsPageProps = {
   items: MyRetreatListItem[]
+  sessionToken?: string
   onCancel?: (registrationId: string) => void
   cancellingId?: string | null
   loading?: boolean
@@ -38,10 +40,12 @@ const STATUS_COLOR: Record<MemberRegistrationDisplayStatus, string> = {
 
 function MyRetreatCard({
   item,
+  sessionToken,
   onCancel,
   cancelling,
 }: {
   item: MyRetreatListItem
+  sessionToken?: string
   onCancel?: (registrationId: string) => void
   cancelling: boolean
 }) {
@@ -77,8 +81,8 @@ function MyRetreatCard({
             {m.retreat_portal_cancel()}
           </Button>
         ) : null}
-        {/* Filled by later phases: electronic card (phase 7), certificate download (phase 10). */}
-        <Stack gap={0} data-slot="electronic-card" />
+        {sessionToken ? <ElectronicCard item={item} /> : null}
+        {/* Filled by a later phase: certificate download (phase 10). */}
         <Stack gap={0} data-slot="certificate" />
       </Stack>
     </Card>
@@ -87,6 +91,7 @@ function MyRetreatCard({
 
 export function MyRetreatsPage({
   items,
+  sessionToken,
   onCancel,
   cancellingId = null,
   loading = false,
@@ -104,6 +109,7 @@ export function MyRetreatsPage({
         <MyRetreatCard
           key={item.registration.id}
           item={item}
+          sessionToken={sessionToken}
           onCancel={onCancel}
           cancelling={cancellingId === item.registration.id}
         />
