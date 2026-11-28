@@ -153,6 +153,11 @@ export function assertCanDelete(status: RetreatStatus): void {
   }
 }
 
+/**
+ * Structural checks for writable retreat fields (R4). Prefer
+ * `assertRetreatFormFields` / `validateRetreatFormFields` when the caller also
+ * knows the session count (R47 / AC5).
+ */
 export function validateRetreatFields(fields: RetreatWritableFields): void {
   assertNonEmpty(fields.name, 'name')
   assertNonEmpty(fields.diaDiem, 'diaDiem')
@@ -169,7 +174,10 @@ export function validateRetreatFields(fields: RetreatWritableFields): void {
     throw new DomainError('INVALID_INPUT', 'Invalid quyenDangKy')
   }
 
-  if (fields.certificate.enabled && fields.certificate.minRatePct < 0) {
+  if (
+    fields.certificate.enabled &&
+    (fields.certificate.minRatePct < 0 || fields.certificate.minRatePct > 100)
+  ) {
     throw new DomainError('INVALID_INPUT', 'Invalid certificate minRatePct')
   }
 

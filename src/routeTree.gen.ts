@@ -43,6 +43,7 @@ import { Route as AdminRetreatsIdCardsRouteImport } from './routes/admin/retreat
 import { Route as AdminRetreatsIdFinishRouteImport } from './routes/admin/retreats.$id.finish'
 import { Route as AdminRetreatsIdRegistrationsRouteImport } from './routes/admin/retreats.$id.registrations'
 import { Route as AdminRetreatsIdSummaryRouteImport } from './routes/admin/retreats.$id.summary'
+import { Route as AdminRetreatsIdEditRouteImport } from './routes/admin/retreats.$id_.edit'
 import { Route as FTokenEditMemberRouteImport } from './routes/f.$token.edit.member'
 import { Route as FTokenEditTempleRouteImport } from './routes/f.$token.edit.temple'
 import { Route as RTokenMemberNewRouteImport } from './routes/r.$token.member.new'
@@ -224,6 +225,11 @@ const AdminRetreatsIdSummaryRoute = AdminRetreatsIdSummaryRouteImport.update({
   path: '/summary',
   getParentRoute: () => AdminRetreatsIdRoute,
 } as any)
+const AdminRetreatsIdEditRoute = AdminRetreatsIdEditRouteImport.update({
+  id: '/$id_/edit',
+  path: '/$id/edit',
+  getParentRoute: () => AdminRetreatsRoute,
+} as any)
 const FTokenEditMemberRoute = FTokenEditMemberRouteImport.update({
   id: '/edit/member',
   path: '/edit/member',
@@ -301,6 +307,7 @@ export interface FileRoutesByFullPath {
   '/admin/retreats/$id/finish': typeof AdminRetreatsIdFinishRoute
   '/admin/retreats/$id/registrations': typeof AdminRetreatsIdRegistrationsRoute
   '/admin/retreats/$id/summary': typeof AdminRetreatsIdSummaryRoute
+  '/admin/retreats/$id/edit': typeof AdminRetreatsIdEditRoute
   '/f/$token/edit/member': typeof FTokenEditMemberRouteWithChildren
   '/f/$token/edit/temple': typeof FTokenEditTempleRouteWithChildren
   '/r/$token/member/new': typeof RTokenMemberNewRoute
@@ -338,6 +345,7 @@ export interface FileRoutesByTo {
   '/admin/retreats/$id/finish': typeof AdminRetreatsIdFinishRoute
   '/admin/retreats/$id/registrations': typeof AdminRetreatsIdRegistrationsRoute
   '/admin/retreats/$id/summary': typeof AdminRetreatsIdSummaryRoute
+  '/admin/retreats/$id/edit': typeof AdminRetreatsIdEditRoute
   '/r/$token/member/new': typeof RTokenMemberNewRoute
   '/r/$token/register/$memberId': typeof RTokenRegisterMemberIdRoute
   '/admin/retreats/$id': typeof AdminRetreatsIdIndexRoute
@@ -381,6 +389,7 @@ export interface FileRoutesById {
   '/admin/retreats/$id/finish': typeof AdminRetreatsIdFinishRoute
   '/admin/retreats/$id/registrations': typeof AdminRetreatsIdRegistrationsRoute
   '/admin/retreats/$id/summary': typeof AdminRetreatsIdSummaryRoute
+  '/admin/retreats/$id_/edit': typeof AdminRetreatsIdEditRoute
   '/f/$token/edit/member': typeof FTokenEditMemberRouteWithChildren
   '/f/$token/edit/temple': typeof FTokenEditTempleRouteWithChildren
   '/r/$token/member/new': typeof RTokenMemberNewRoute
@@ -427,6 +436,7 @@ export interface FileRouteTypes {
     | '/admin/retreats/$id/finish'
     | '/admin/retreats/$id/registrations'
     | '/admin/retreats/$id/summary'
+    | '/admin/retreats/$id/edit'
     | '/f/$token/edit/member'
     | '/f/$token/edit/temple'
     | '/r/$token/member/new'
@@ -464,6 +474,7 @@ export interface FileRouteTypes {
     | '/admin/retreats/$id/finish'
     | '/admin/retreats/$id/registrations'
     | '/admin/retreats/$id/summary'
+    | '/admin/retreats/$id/edit'
     | '/r/$token/member/new'
     | '/r/$token/register/$memberId'
     | '/admin/retreats/$id'
@@ -506,6 +517,7 @@ export interface FileRouteTypes {
     | '/admin/retreats/$id/finish'
     | '/admin/retreats/$id/registrations'
     | '/admin/retreats/$id/summary'
+    | '/admin/retreats/$id_/edit'
     | '/f/$token/edit/member'
     | '/f/$token/edit/temple'
     | '/r/$token/member/new'
@@ -767,6 +779,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRetreatsIdSummaryRouteImport
       parentRoute: typeof AdminRetreatsIdRoute
     }
+    '/admin/retreats/$id_/edit': {
+      id: '/admin/retreats/$id_/edit'
+      path: '/$id/edit'
+      fullPath: '/admin/retreats/$id/edit'
+      preLoaderRoute: typeof AdminRetreatsIdEditRouteImport
+      parentRoute: typeof AdminRetreatsRoute
+    }
     '/f/$token/edit/member': {
       id: '/f/$token/edit/member'
       path: '/edit/member'
@@ -852,12 +871,14 @@ interface AdminRetreatsRouteChildren {
   AdminRetreatsIdRoute: typeof AdminRetreatsIdRouteWithChildren
   AdminRetreatsNewRoute: typeof AdminRetreatsNewRoute
   AdminRetreatsIndexRoute: typeof AdminRetreatsIndexRoute
+  AdminRetreatsIdEditRoute: typeof AdminRetreatsIdEditRoute
 }
 
 const AdminRetreatsRouteChildren: AdminRetreatsRouteChildren = {
   AdminRetreatsIdRoute: AdminRetreatsIdRouteWithChildren,
   AdminRetreatsNewRoute: AdminRetreatsNewRoute,
   AdminRetreatsIndexRoute: AdminRetreatsIndexRoute,
+  AdminRetreatsIdEditRoute: AdminRetreatsIdEditRoute,
 }
 
 const AdminRetreatsRouteWithChildren = AdminRetreatsRoute._addFileChildren(

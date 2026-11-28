@@ -1,159 +1,111 @@
-import {
-  Button,
-  Checkbox,
-  Group,
-  Loader,
-  Paper,
-  Select,
-  Stack,
-  Text,
-  Textarea,
-  TextInput,
-  Title,
-} from '@mantine/core'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { ButtonLink } from '#/components/routing/MantineRouterLinks'
+import { Button, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
-import { m } from '#/paraglide/messages'
+import { useNavigate } from '@tanstack/react-router'
+import { useMemo, useRef, useState } from 'react'
 import { useAdminClaim } from '#/auth/useAdminClaim'
-import { AdminDenied } from '#/components/admin/AdminDenied'
 import { AdminConfirmDeleteModal } from '#/components/admin/AdminConfirmDeleteModal'
+import { AdminDenied } from '#/components/admin/AdminDenied'
 import { QueryErrorAlert } from '#/components/admin/QueryErrorAlert'
 import { FormStickyActions } from '#/components/FormStickyActions'
-import { RepeatableFieldset } from '#/components/filler/RepeatableFieldset'
-import { canManageRetreats, isHePhaiScope } from '#/domain/authClaims'
+import { ButtonLink } from '#/components/routing/MantineRouterLinks'
 import {
-  DEFAULT_RETREAT_CERTIFICATE,
-  DEFAULT_RETREAT_DOI_TUONG,
-  type QuyenDangKy,
-  type RetreatExtraField,
-  type RetreatWritableFields,
-} from '#/domain/retreat'
-import { gmt7DateToIso, isoToGmt7Date } from '#/domain/gmt7Date'
+  canAccessOrgUnit,
+  canManageRetreats,
+  isHePhaiScope,
+  type AuthClaims,
+} from '#/domain/authClaims'
+import { isoToGmt7Date } from '#/domain/gmt7Date'
+import type { Retreat } from '#/domain/retreat'
+import { validateRetreatFormFields } from '#/domain/retreatFormValidation'
+import { editableRetreatFields } from '#/domain/retreatLifecycle'
+import type { RetreatSession } from '#/domain/retreatSession'
+import { findSessionScheduleIssues } from '#/domain/retreatSessionSchedule'
+import { scheduleScrollToFirstFieldError } from '#/lib/scrollToFirstFieldError'
+import { m } from '#/paraglide/messages'
 import { adminKeys } from '#/query/adminKeys'
-import { orgUnitsQuery, retreatQuery } from '#/query/adminQueries'
+import {
+  orgUnitsQuery,
+  retreatQuery,
+  retreatSessionsQuery,
+} from '#/query/adminQueries'
+import { retreatRepo } from '#/repositories/retreatRepo'
 import { closeRetreat } from '#/use-cases/closeRetreat'
 import { createRetreat } from '#/use-cases/createRetreat'
 import { deleteRetreat } from '#/use-cases/deleteRetreat'
 import { openRetreat } from '#/use-cases/openRetreat'
 import { updateRetreat } from '#/use-cases/updateRetreat'
+import { RetreatCertificateSection } from './retreat/form/RetreatCertificateSection'
+import { RetreatDoiTuongSection } from './retreat/form/RetreatDoiTuongSection'
+import {
+  NO_ANSWERED_KEYS,
+  RetreatExtraFieldsSection,
+} from './retreat/form/RetreatExtraFieldsSection'
+import {
+  RetreatGeneralSection,
+  type OrgUnitOption,
+} from './retreat/form/RetreatGeneralSection'
+import { RetreatRegistrationSection } from './retreat/form/RetreatRegistrationSection'
+import { RetreatSessionsSection } from './retreat/form/RetreatSessionsSection'
+import { RetreatStaffSection } from './retreat/form/RetreatStaffSection'
+import {
+  describeFormErrors,
+  draftFromRetreat,
+  emptyRetreatFormDraft,
+  NO_FORM_ERRORS,
+  writableFieldsOf,
+  type RetreatFormDraft,
+  type RetreatFormErrors,
+} from './retreat/form/retreatFormDraft'
 
 type RetreatFormPageProps = {
   mode: 'create' | 'edit'
   retreatId?: string
 }
 
-const QUYEN_DANG_KY_OPTIONS: { value: QuyenDangKy; label: () => string }[] = [
-  { value: 'tu_dang_ky', label: () => m.admin_retreats_quyen_dang_ky_tu_dang_ky() },
-  { value: 'proxy_only', label: () => m.admin_retreats_quyen_dang_ky_proxy_only() },
-  { value: 'both', label: () => m.admin_retreats_quyen_dang_ky_both() },
-]
-
-const EMPTY_EXTRA_FIELD: RetreatExtraField = {
-  key: '',
-  label: '',
-  kind: 'short_text',
-  required: false,
+type RetreatFormShellProps = {
+  mode: 'create' | 'edit'
+  claims: AuthClaims
+  uid: string
+  retreat?: Retreat
+  initialSessions: RetreatSession[]
+  orgUnitOptions: OrgUnitOption[]
 }
 
-function emptyFields(): RetreatWritableFields {
-  return {
-    name: '',
-    diaDiem: '',
-    noiDung: '',
-    loai: 'khac',
-    doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG },
-    thoiGianBatDau: '',
-    thoiGianKetThuc: '',
-    dangKyMoTu: '',
-    dangKyDongLuc: '',
-    extraFields: [],
-    quyenDangKy: 'both',
-    participatingOrgUnitIds: 'all',
-    certificate: { ...DEFAULT_RETREAT_CERTIFICATE },
-  }
-}
-
-function fieldsFromRetreat(
-  retreat: RetreatWritableFields,
-): RetreatWritableFields {
-  return {
-    ...retreat,
-    extraFields: retreat.extraFields.map((field) => ({ ...field })),
-  }
-}
-
-export function RetreatFormPage({ mode, retreatId }: RetreatFormPageProps) {
-  const claim = useAdminClaim()
+function RetreatFormShell({
+  mode,
+  claims,
+  uid,
+  retreat,
+  initialSessions,
+  orgUnitOptions,
+}: RetreatFormShellProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const isHePhaiScoped = isHePhaiScope(claims)
 
-  const manageRetreats =
-    claim.status === 'admin' &&
-    canManageRetreats({ role: claim.role, orgUnitId: claim.orgUnitId })
-
-  const isHePhaiScoped =
-    claim.status === 'admin' &&
-    isHePhaiScope({ role: claim.role, orgUnitId: claim.orgUnitId })
-
-  const [orgUnitId, setOrgUnitId] = useState<string | null>(null)
-  const [fields, setFields] = useState<RetreatWritableFields>(emptyFields)
+  const [draft, setDraft] = useState<RetreatFormDraft>(() =>
+    retreat
+      ? draftFromRetreat(retreat, initialSessions)
+      : emptyRetreatFormDraft(
+          isHePhaiScoped
+            ? { type: 'he_phai', orgUnitId: null }
+            : { type: 'giao_doan', orgUnitId: claims.orgUnitId },
+        ),
+  )
+  const [errors, setErrors] = useState<RetreatFormErrors>(NO_FORM_ERRORS)
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  // A create that failed after the retreat existed must retry as an update.
+  const createdIdRef = useRef<string | null>(null)
+  // Sessions are only sent when the user touched them since the last save.
+  const savedSessionsRef = useRef(draft.sessions)
 
-  const orgUnits = useQuery({
-    ...orgUnitsQuery(),
-    enabled: manageRetreats,
-  })
+  const status = retreat?.status ?? 'draft'
+  const editable = editableRetreatFields(status)
+  const retreatId = retreat?.id
 
-  const retreat = useQuery({
-    ...retreatQuery(retreatId ?? ''),
-    enabled: manageRetreats && mode === 'edit' && !!retreatId,
-  })
-
-  useEffect(() => {
-    if (mode === 'create') {
-      if (claim.status === 'admin' && claim.role === 'giao_doan_admin') {
-        setOrgUnitId(claim.orgUnitId)
-      }
-      return
-    }
-    if (!retreat.data) return
-    setOrgUnitId(retreat.data.orgUnitId)
-    setFields(fieldsFromRetreat(retreat.data))
-  }, [
-    mode,
-    retreat.data,
-    claim.status,
-    claim.status === 'admin' ? claim.role : null,
-    claim.status === 'admin' ? claim.orgUnitId : null,
-  ])
-
-  const orgUnitSelectData = useMemo(
-    () =>
-      (orgUnits.data ?? []).map((unit) => ({
-        value: unit.id,
-        label: unit.name,
-      })),
-    [orgUnits.data],
-  )
-
-  const quyenDangKySelectData = useMemo(
-    () =>
-      QUYEN_DANG_KY_OPTIONS.map((option) => ({
-        value: option.value,
-        label: option.label(),
-      })),
-    [],
-  )
-
-  const claims =
-    claim.status === 'admin'
-      ? { role: claim.role, orgUnitId: claim.orgUnitId }
-      : null
-
-  const invalidateRetreatLists = async () => {
+  const refreshRetreat = async (saved: Retreat) => {
+    queryClient.setQueryData(adminKeys.retreat(saved.id), saved)
     await queryClient.invalidateQueries({
       queryKey: [...adminKeys.all, 'retreats'],
     })
@@ -161,118 +113,123 @@ export function RetreatFormPage({ mode, retreatId }: RetreatFormPageProps) {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      if (claim.status !== 'admin' || !claims) {
-        throw new Error('Not signed in as admin')
+      const fields = writableFieldsOf(draft)
+      const existingId = retreatId ?? createdIdRef.current
+      const sessionsDirty =
+        editable !== 'none' && draft.sessions !== savedSessionsRef.current
+      const wantCert = fields.certificate.enabled
+      let saved: Retreat
+
+      const persistSessions = async (id: string) => {
+        if (!sessionsDirty) return
+        const savedSessions = await retreatRepo.saveSessions({
+          retreatId: id,
+          sessions: draft.sessions,
+        })
+        savedSessionsRef.current = draft.sessions
+        queryClient.setQueryData(adminKeys.retreatSessions(id), savedSessions)
+      }
+
+      if (existingId) {
+        // Edit: save sessions first so retreats/update can count them for R47.
+        await persistSessions(existingId)
+        saved = await updateRetreat(claims, { retreatId: existingId, fields })
+      } else {
+        // Create: Worker rejects certificate without sessions, so create with
+        // cert off, save sessions, then enable certificate if requested.
+        const createFields = wantCert
+          ? {
+              ...fields,
+              certificate: { ...fields.certificate, enabled: false },
+            }
+          : fields
+        saved = await createRetreat(claims, {
+          type: draft.type,
+          orgUnitId: draft.type === 'he_phai' ? null : draft.orgUnitId,
+          createdBy: uid,
+          fields: createFields,
+        })
+        createdIdRef.current = saved.id
+        await persistSessions(saved.id)
+        if (wantCert) {
+          saved = await updateRetreat(claims, {
+            retreatId: saved.id,
+            fields,
+          })
+        }
       }
       if (mode === 'create') {
-        return createRetreat(claims, {
-          orgUnitId: orgUnitId ?? undefined,
-          createdBy: claim.uid,
-          fields,
-        })
+        await Promise.all(
+          draft.staffEmails.map((email) => retreatRepo.addStaff(saved.id, email)),
+        )
       }
-      if (!retreatId) throw new Error('Missing retreat id')
-      return updateRetreat(claims, { retreatId, fields })
+      return saved
     },
-    onSuccess: async (result) => {
+    onSuccess: async (saved) => {
       setSaveSuccess(m.admin_retreats_save_success())
-      await invalidateRetreatLists()
+      await refreshRetreat(saved)
       if (mode === 'create') {
         await navigate({
-          to: '/admin/retreats/$id',
-          params: { id: result.id },
-        })
-      } else if (retreatId) {
-        await queryClient.invalidateQueries({
-          queryKey: adminKeys.retreat(retreatId),
+          to: '/admin/retreats/$id/registrations',
+          params: { id: saved.id },
         })
       }
     },
-    onError: () => {
-      setSaveSuccess(null)
-    },
+    onError: () => setSaveSuccess(null),
   })
 
   const openMutation = useMutation({
-    mutationFn: async () => {
-      if (!claims || !retreatId) throw new Error('Missing retreat id')
-      return openRetreat(claims, retreatId)
-    },
-    onSuccess: async () => {
-      await invalidateRetreatLists()
-      if (retreatId) {
-        await queryClient.invalidateQueries({
-          queryKey: adminKeys.retreat(retreatId),
-        })
-      }
-    },
+    mutationFn: () => openRetreat(claims, retreatId!),
+    onSuccess: refreshRetreat,
   })
 
   const closeMutation = useMutation({
-    mutationFn: async () => {
-      if (!claims || !retreatId) throw new Error('Missing retreat id')
-      return closeRetreat(claims, retreatId)
-    },
-    onSuccess: async () => {
-      await invalidateRetreatLists()
-      if (retreatId) {
-        await queryClient.invalidateQueries({
-          queryKey: adminKeys.retreat(retreatId),
-        })
-      }
-    },
+    mutationFn: () => closeRetreat(claims, retreatId!),
+    onSuccess: refreshRetreat,
   })
 
   const deleteMutation = useMutation({
-    mutationFn: async () => {
-      if (!claims || !retreatId) throw new Error('Missing retreat id')
-      await deleteRetreat(claims, retreatId)
-    },
+    mutationFn: () => deleteRetreat(claims, retreatId!),
     onSuccess: async () => {
       setConfirmDeleteOpen(false)
-      await invalidateRetreatLists()
+      await queryClient.invalidateQueries({
+        queryKey: [...adminKeys.all, 'retreats'],
+      })
       await navigate({ to: '/admin/retreats' })
     },
-    onError: () => {
-      setConfirmDeleteOpen(false)
-    },
+    onError: () => setConfirmDeleteOpen(false),
   })
 
-  const updateField = <K extends keyof RetreatWritableFields>(
-    key: K,
-    value: RetreatWritableFields[K],
-  ) => {
+  const handleSave = () => {
     setSaveSuccess(null)
-    setFields((prev) => ({ ...prev, [key]: value }))
-  }
+    const result = validateRetreatFormFields(writableFieldsOf(draft), {
+      sessionCount: draft.sessions.length,
+    })
+    const messages = describeFormErrors(result.errors)
+    if (mode === 'create' && draft.type === 'giao_doan' && !draft.orgUnitId) {
+      messages.orgUnitId = m.retreat_form_error_required()
+    }
+    if (
+      Array.isArray(draft.participatingOrgUnitIds) &&
+      draft.participatingOrgUnitIds.length === 0 &&
+      draft.type === 'he_phai'
+    ) {
+      messages.participatingOrgUnitIds = m.retreat_form_error_invalid()
+    }
+    const sessionsInvalid =
+      editable !== 'none' &&
+      findSessionScheduleIssues(
+        draft.sessions,
+        draft.thoiGianBatDau,
+        draft.thoiGianKetThuc,
+      ).length > 0
 
-  const updateExtraField = (
-    index: number,
-    patch: Partial<RetreatExtraField>,
-  ) => {
-    setSaveSuccess(null)
-    setFields((prev) => ({
-      ...prev,
-      extraFields: prev.extraFields.map((field, i) =>
-        i === index ? { ...field, ...patch } : field,
-      ),
-    }))
-  }
-
-  const addExtraField = () => {
-    setSaveSuccess(null)
-    setFields((prev) => ({
-      ...prev,
-      extraFields: [...prev.extraFields, { ...EMPTY_EXTRA_FIELD }],
-    }))
-  }
-
-  const removeExtraField = (index: number) => {
-    setSaveSuccess(null)
-    setFields((prev) => ({
-      ...prev,
-      extraFields: prev.extraFields.filter((_, i) => i !== index),
-    }))
+    setErrors(Object.keys(messages).length > 0 ? messages : NO_FORM_ERRORS)
+    if (Object.keys(messages).length > 0 || sessionsInvalid) {
+      scheduleScrollToFirstFieldError()
+      return
+    }
+    saveMutation.mutate()
   }
 
   const mutationError =
@@ -281,15 +238,10 @@ export function RetreatFormPage({ mode, retreatId }: RetreatFormPageProps) {
     closeMutation.error?.message ??
     deleteMutation.error?.message
 
-  const isLoading = mode === 'edit' && retreat.isPending
-  const status = mode === 'edit' ? retreat.data?.status : 'draft'
   const canOpen = status === 'draft' || status === 'closed'
   const canClose = status === 'open'
   const canDelete = status === 'draft'
-
-  if (claim.status === 'admin' && !manageRetreats) {
-    return <AdminDenied />
-  }
+  const todayGmt7 = isoToGmt7Date(new Date().toISOString())
 
   return (
     <Stack>
@@ -297,250 +249,146 @@ export function RetreatFormPage({ mode, retreatId }: RetreatFormPageProps) {
         <Title order={2}>
           {mode === 'create'
             ? m.admin_retreats_form_title_create()
-            : m.admin_retreats_form_title_edit()}
+            : m.retreat_form_title_edit()}
         </Title>
-        <Group gap="sm" wrap="wrap">
-          {mode === 'edit' && retreatId && (
-            <ButtonLink
-              to="/admin/retreats/$id/registrations"
-              params={{ id: retreatId }}
-              variant="light"
-            >
-              {m.admin_retreat_registrations_link()}
-            </ButtonLink>
-          )}
-          <Button component={Link} to="/admin/retreats" variant="subtle">
+        {retreatId ? (
+          <ButtonLink
+            to="/admin/retreats/$id/registrations"
+            params={{ id: retreatId }}
+            variant="subtle"
+          >
+            {m.admin_retreat_registrations_back()}
+          </ButtonLink>
+        ) : (
+          <ButtonLink to="/admin/retreats" variant="subtle">
             {m.admin_retreats_back()}
-          </Button>
-        </Group>
+          </ButtonLink>
+        )}
       </Group>
 
-      {isLoading && <Loader aria-label="loading" />}
-      {retreat.isError && retreat.error && (
-        <QueryErrorAlert error={retreat.error} />
+      {editable === 'finalizedSubset' && (
+        <Text size="sm">{m.retreat_form_locked_finalized()}</Text>
       )}
-      {(mode === 'create' || retreat.data) && !retreat.isError && (
-        <Paper p={{ base: 'md', sm: 'xl' }} radius="md" maw={760} w="100%">
-          <Stack gap="lg">
-            {(isHePhaiScoped || mode === 'edit') && (
-              <Select
-                label={m.admin_retreats_form_org_unit()}
-                data={orgUnitSelectData}
-                value={orgUnitId}
-                onChange={setOrgUnitId}
-                searchable
-                required
-                disabled={mode === 'edit'}
-              />
+      {editable === 'none' && (
+        <Text size="sm">{m.retreat_form_locked_finished()}</Text>
+      )}
+
+      <Stack gap="lg" maw={900} w="100%">
+        <RetreatGeneralSection
+          mode={mode}
+          editable={editable}
+          isHePhaiScoped={isHePhaiScoped}
+          type={draft.type}
+          orgUnitId={draft.orgUnitId}
+          orgUnitOptions={orgUnitOptions}
+          loai={draft.loai}
+          name={draft.name}
+          thoiGianBatDau={draft.thoiGianBatDau}
+          thoiGianKetThuc={draft.thoiGianKetThuc}
+          diaDiem={draft.diaDiem}
+          noiDung={draft.noiDung ?? ''}
+          setDraft={setDraft}
+          errors={errors}
+        />
+        <RetreatDoiTuongSection
+          editable={editable}
+          gioiBo={draft.doiTuong.gioiBo}
+          minGiaoPham={draft.doiTuong.minGiaoPham}
+          minHaLap={draft.doiTuong.minHaLap}
+          ghiChu={draft.doiTuong.ghiChu}
+          setDraft={setDraft}
+        />
+        <RetreatRegistrationSection
+          editable={editable}
+          type={draft.type}
+          dangKyMoTu={draft.dangKyMoTu}
+          dangKyDongLuc={draft.dangKyDongLuc}
+          quyenDangKy={draft.quyenDangKy}
+          participatingOrgUnitIds={draft.participatingOrgUnitIds}
+          orgUnitOptions={orgUnitOptions}
+          setDraft={setDraft}
+          errors={errors}
+        />
+        <RetreatExtraFieldsSection
+          editable={editable}
+          extraFields={draft.extraFields}
+          answeredKeys={NO_ANSWERED_KEYS}
+          setDraft={setDraft}
+          error={errors.extraFields}
+        />
+        <RetreatSessionsSection
+          editable={editable}
+          todayGmt7={todayGmt7}
+          sessions={draft.sessions}
+          thoiGianBatDau={draft.thoiGianBatDau}
+          thoiGianKetThuc={draft.thoiGianKetThuc}
+          setDraft={setDraft}
+        />
+        <RetreatStaffSection
+          editable={editable}
+          retreatId={retreatId}
+          staffEmails={draft.staffEmails}
+          setDraft={setDraft}
+        />
+        <RetreatCertificateSection
+          editable={editable}
+          enabled={draft.certificate.enabled}
+          minRatePct={draft.certificate.minRatePct}
+          signerName={draft.certificate.signerName}
+          setDraft={setDraft}
+          error={errors.certificate}
+        />
+      </Stack>
+
+      <FormStickyActions
+        status={
+          <>
+            {mutationError && (
+              <Text c="red" size="sm" role="alert">
+                {mutationError}
+              </Text>
             )}
-
-            <TextInput
-              label={m.admin_retreats_form_name()}
-              value={fields.name}
-              onChange={(event) =>
-                updateField('name', event.currentTarget.value)
-              }
-              required
-            />
-
-            <TextInput
-              label={m.admin_retreats_form_dia_diem()}
-              value={fields.diaDiem}
-              onChange={(event) =>
-                updateField('diaDiem', event.currentTarget.value)
-              }
-              required
-            />
-
-            <Textarea
-              label={m.admin_retreats_form_noi_dung()}
-              value={fields.noiDung ?? ''}
-              onChange={(event) =>
-                updateField('noiDung', event.currentTarget.value)
-              }
-              minRows={4}
-            />
-
-            <TextInput
-              label={m.admin_retreats_form_doi_tuong_tham_du()}
-              value={fields.doiTuong.ghiChu}
-              onChange={(event) =>
-                updateField('doiTuong', {
-                  ...fields.doiTuong,
-                  ghiChu: event.currentTarget.value,
-                })
-              }
-              required
-            />
-
-            <TextInput
-              label={m.admin_retreats_form_thoi_gian_bat_dau()}
-              type="date"
-              value={isoToGmt7Date(fields.thoiGianBatDau)}
-              onChange={(event) =>
-                updateField(
-                  'thoiGianBatDau',
-                  gmt7DateToIso(event.currentTarget.value, 'start'),
-                )
-              }
-              required
-            />
-
-            <TextInput
-              label={m.admin_retreats_form_thoi_gian_ket_thuc()}
-              type="date"
-              value={isoToGmt7Date(fields.thoiGianKetThuc)}
-              onChange={(event) =>
-                updateField(
-                  'thoiGianKetThuc',
-                  gmt7DateToIso(event.currentTarget.value, 'end'),
-                )
-              }
-              required
-            />
-
-            <TextInput
-              label={m.admin_retreats_form_dang_ky_mo_tu()}
-              type="date"
-              value={isoToGmt7Date(fields.dangKyMoTu)}
-              onChange={(event) =>
-                updateField(
-                  'dangKyMoTu',
-                  gmt7DateToIso(event.currentTarget.value, 'start'),
-                )
-              }
-              required
-            />
-
-            <TextInput
-              label={m.admin_retreats_form_dang_ky_dong_luc()}
-              type="date"
-              value={isoToGmt7Date(fields.dangKyDongLuc)}
-              onChange={(event) =>
-                updateField(
-                  'dangKyDongLuc',
-                  gmt7DateToIso(event.currentTarget.value, 'end'),
-                )
-              }
-              required
-            />
-
-            <Select
-              label={m.admin_retreats_form_quyen_dang_ky()}
-              data={quyenDangKySelectData}
-              value={fields.quyenDangKy}
-              onChange={(value) =>
-                updateField('quyenDangKy', (value ?? 'both') as QuyenDangKy)
-              }
-              required
-            />
-
-            <RepeatableFieldset
-              label={m.admin_retreats_form_extra_fields()}
-              addLabel={m.admin_retreats_form_extra_fields_add()}
-              onAdd={addExtraField}
-            >
-              {fields.extraFields.map((field, index) => (
-                <Stack key={index} gap="sm">
-                  <Group align="flex-end" wrap="wrap">
-                    <TextInput
-                      label={m.admin_retreats_form_extra_field_key()}
-                      value={field.key}
-                      onChange={(event) =>
-                        updateExtraField(index, {
-                          key: event.currentTarget.value,
-                        })
-                      }
-                      style={{ flex: 1 }}
-                    />
-                    <TextInput
-                      label={m.admin_retreats_form_extra_field_label()}
-                      value={field.label}
-                      onChange={(event) =>
-                        updateExtraField(index, {
-                          label: event.currentTarget.value,
-                        })
-                      }
-                      style={{ flex: 1 }}
-                    />
-                    <Checkbox
-                      label={m.admin_retreats_form_extra_field_required()}
-                      checked={field.required}
-                      onChange={(event) =>
-                        updateExtraField(index, {
-                          required: event.currentTarget.checked,
-                        })
-                      }
-                    />
-                    <Button
-                      variant="subtle"
-                      color="red"
-                      onClick={() => removeExtraField(index)}
-                    >
-                      {m.admin_retreats_form_extra_field_remove()}
-                    </Button>
-                  </Group>
-                </Stack>
-              ))}
-            </RepeatableFieldset>
-
-            <FormStickyActions
-              status={
-                <>
-                  {mutationError && (
-                    <Text c="red" size="sm" role="alert">
-                      {mutationError}
-                    </Text>
-                  )}
-                  {saveSuccess && (
-                    <Text c="green" size="sm">
-                      {saveSuccess}
-                    </Text>
-                  )}
-                </>
-              }
-            >
-              <Button
-                loading={saveMutation.isPending}
-                disabled={!orgUnitId}
-                onClick={() => {
-                  setSaveSuccess(null)
-                  saveMutation.mutate()
-                }}
-              >
-                {m.admin_retreats_save()}
-              </Button>
-              {mode === 'edit' && canOpen && (
-                <Button
-                  variant="outline"
-                  loading={openMutation.isPending}
-                  onClick={() => openMutation.mutate()}
-                >
-                  {m.admin_retreats_open()}
-                </Button>
-              )}
-              {mode === 'edit' && canClose && (
-                <Button
-                  variant="outline"
-                  loading={closeMutation.isPending}
-                  onClick={() => closeMutation.mutate()}
-                >
-                  {m.admin_retreats_close()}
-                </Button>
-              )}
-              {mode === 'edit' && canDelete && (
-                <Button
-                  variant="outline"
-                  color="red"
-                  onClick={() => setConfirmDeleteOpen(true)}
-                >
-                  {m.admin_retreats_delete()}
-                </Button>
-              )}
-            </FormStickyActions>
-          </Stack>
-        </Paper>
-      )}
+            {saveSuccess && (
+              <Text c="green" size="sm">
+                {saveSuccess}
+              </Text>
+            )}
+          </>
+        }
+      >
+        {editable !== 'none' && (
+          <Button loading={saveMutation.isPending} onClick={handleSave}>
+            {m.admin_retreats_save()}
+          </Button>
+        )}
+        {mode === 'edit' && canOpen && (
+          <Button
+            variant="outline"
+            loading={openMutation.isPending}
+            onClick={() => openMutation.mutate()}
+          >
+            {m.admin_retreats_open()}
+          </Button>
+        )}
+        {mode === 'edit' && canClose && (
+          <Button
+            variant="outline"
+            loading={closeMutation.isPending}
+            onClick={() => closeMutation.mutate()}
+          >
+            {m.admin_retreats_close()}
+          </Button>
+        )}
+        {mode === 'edit' && canDelete && (
+          <Button
+            variant="outline"
+            color="red"
+            onClick={() => setConfirmDeleteOpen(true)}
+          >
+            {m.admin_retreats_delete()}
+          </Button>
+        )}
+      </FormStickyActions>
 
       <AdminConfirmDeleteModal
         opened={confirmDeleteOpen}
@@ -550,5 +398,68 @@ export function RetreatFormPage({ mode, retreatId }: RetreatFormPageProps) {
         onConfirm={() => deleteMutation.mutate()}
       />
     </Stack>
+  )
+}
+
+export function RetreatFormPage({ mode, retreatId }: RetreatFormPageProps) {
+  const claim = useAdminClaim()
+
+  const manageRetreats =
+    claim.status === 'admin' &&
+    canManageRetreats({ role: claim.role, orgUnitId: claim.orgUnitId })
+
+  const orgUnits = useQuery({
+    ...orgUnitsQuery(),
+    enabled: manageRetreats,
+  })
+  const retreat = useQuery({
+    ...retreatQuery(retreatId ?? ''),
+    enabled: manageRetreats && mode === 'edit' && !!retreatId,
+  })
+  const sessions = useQuery({
+    ...retreatSessionsQuery(retreatId ?? ''),
+    enabled: manageRetreats && mode === 'edit' && !!retreatId,
+  })
+
+  const orgUnitOptions = useMemo(
+    () =>
+      (orgUnits.data ?? []).map((unit) => ({ value: unit.id, label: unit.name })),
+    [orgUnits.data],
+  )
+
+  if (claim.status === 'admin' && !manageRetreats) {
+    return <AdminDenied />
+  }
+  if (claim.status !== 'admin') {
+    return <Loader aria-label="loading" />
+  }
+
+  const loadError = retreat.error ?? sessions.error
+  if (mode === 'edit' && loadError) {
+    return <QueryErrorAlert error={loadError} />
+  }
+  if (mode === 'edit' && (retreat.isPending || sessions.isPending)) {
+    return <Loader aria-label="loading" />
+  }
+
+  const claims = { role: claim.role, orgUnitId: claim.orgUnitId }
+  if (
+    mode === 'edit' &&
+    retreat.data &&
+    !canAccessOrgUnit(claims, retreat.data.orgUnitId)
+  ) {
+    return <AdminDenied />
+  }
+
+  return (
+    <RetreatFormShell
+      key={retreatId ?? 'new'}
+      mode={mode}
+      claims={claims}
+      uid={claim.uid}
+      retreat={retreat.data}
+      initialSessions={sessions.data ?? []}
+      orgUnitOptions={orgUnitOptions}
+    />
   )
 }
