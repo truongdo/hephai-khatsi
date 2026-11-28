@@ -19,6 +19,7 @@ import { useAdminClaim } from '#/auth/useAdminClaim'
 import { useAuth } from '#/auth/useAuth'
 import { AdminDenied } from '#/components/admin/AdminDenied'
 import { AuditHistoryModal } from '#/components/admin/AuditHistoryModal'
+import { MemberRetreatHistory } from '#/components/admin/MemberRetreatHistory'
 import { QueryErrorAlert } from '#/components/admin/QueryErrorAlert'
 import { FormStickyActions } from '#/components/FormStickyActions'
 import {
@@ -654,6 +655,7 @@ export function MemberFormPage({
               required
               disabled={mode === 'edit'}
             />
+            {mode === 'edit' && memberId && <MemberRetreatHistory memberId={memberId} />}
             <MemberFormFields
               key={mode === 'edit' ? memberId : 'create'}
               apiRef={fieldsApiRef}
