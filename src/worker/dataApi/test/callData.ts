@@ -93,12 +93,17 @@ function loggingDb(log: LoggedQuery[]): D1Database {
  * `EXPLAIN QUERY PLAN` of every SELECT a route runs. A plain `SCAN <table>`
  * line (no index) means a full table scan.
  */
-export async function queryPlansOf(name: string, body: Body, caller: Caller): Promise<string[][]> {
+export async function queryPlansOf(
+  name: string,
+  body: Body,
+  caller: Caller = null,
+  now: string = NOW,
+): Promise<string[][]> {
   const log: LoggedQuery[] = []
   await runDataRoute(name, body, {
     db: loggingDb(log),
     caller,
-    now: NOW,
+    now,
     search: recordingSearch,
     files: recordingFiles,
   })
