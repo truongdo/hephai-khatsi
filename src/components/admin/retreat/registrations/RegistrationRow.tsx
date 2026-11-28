@@ -4,9 +4,11 @@ import { memo } from 'react'
 import { TextLink } from '#/components/routing/MantineRouterLinks'
 import { rankLabel } from '#/components/filler/fillerFormOptions'
 import { emptyCell } from '#/components/admin/emptyCell'
-import type { RetreatExtraField } from '#/domain/retreat'
+import type { RetreatExtraField, RetreatStatus } from '#/domain/retreat'
+import { canSetRoom } from '#/domain/retreatOrgListAccess'
 import { m } from '#/paraglide/messages'
 import type { RegistrationListItem } from '#/repositories/retreatRegistrationRepo'
+import { RoomInput, type RoomInputProps } from '../orgList/RoomInput'
 import {
   REGISTRATION_STATUS_COLOR,
   answersSummary,
@@ -23,9 +25,12 @@ export type RegistrationRowProps = {
   index: number
   extraFields: RetreatExtraField[]
   showOrgUnit: boolean
+  /** Retreat status when the Phòng column is shown (R31), null when it is not. */
+  roomRetreatStatus: RetreatStatus | null
   selected: boolean
   /** A write on this row is in flight. */
   busy: boolean
+  onRoomCommit: RoomInputProps['onCommit']
   onToggle: (id: string) => void
   onApprove: (id: string) => void
   onReject: (id: string) => void
@@ -95,8 +100,10 @@ export const RegistrationRow = memo(function RegistrationRow({
   index,
   extraFields,
   showOrgUnit,
+  roomRetreatStatus,
   selected,
   busy,
+  onRoomCommit,
   onToggle,
   onApprove,
   onReject,
@@ -147,6 +154,17 @@ export const RegistrationRow = memo(function RegistrationRow({
         </Text>
       </Table.Td>
       <Table.Td>{registeredViaLabel(registration.registeredVia)}</Table.Td>
+      {roomRetreatStatus && (
+        <Table.Td>
+          <RoomInput
+            id={registration.id}
+            name={name}
+            value={registration.room}
+            readOnly={!canSetRoom(roomRetreatStatus, registration)}
+            onCommit={onRoomCommit}
+          />
+        </Table.Td>
+      )}
       <Table.Td>
         <Stack gap={4} align="flex-start">
           <Badge color={REGISTRATION_STATUS_COLOR[registration.status]} variant="light" radius="sm">

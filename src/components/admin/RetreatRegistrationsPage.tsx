@@ -6,6 +6,10 @@ import { AdminDenied } from '#/components/admin/AdminDenied'
 import { AdminLoadMoreSentinel } from '#/components/admin/AdminLoadMoreSentinel'
 import { QueryErrorAlert } from '#/components/admin/QueryErrorAlert'
 import { useAdminListSelection } from '#/components/admin/useAdminListSelection'
+import { GiaoDoanFinalizeBar } from '#/components/admin/retreat/orgList/GiaoDoanFinalizeBar'
+import { OrgListStatusStrip } from '#/components/admin/retreat/orgList/OrgListStatusStrip'
+import { orgListErrorMessage } from '#/components/admin/retreat/orgList/orgListLabels'
+import { useOrgListMutations } from '#/components/admin/retreat/orgList/useOrgListMutations'
 import { CancelRegistrationModal } from '#/components/admin/retreat/registrations/CancelRegistrationModal'
 import { ProxyRegistrationModal } from '#/components/admin/retreat/registrations/ProxyRegistrationModal'
 import { RegistrationBulkBar } from '#/components/admin/retreat/registrations/RegistrationBulkBar'
@@ -25,7 +29,7 @@ import {
   type ReviewVariables,
 } from '#/components/admin/retreat/registrations/useRegistrationMutations'
 import { canManageRetreats, isHePhaiScope, type AuthClaims } from '#/domain/authClaims'
-import type { Retreat } from '#/domain/retreat'
+import type { Retreat, RetreatStatus } from '#/domain/retreat'
 import type { OrgUnit } from '#/domain/types'
 import { m } from '#/paraglide/messages'
 import { orgUnitsQuery, retreatQuery } from '#/query/adminQueries'
@@ -33,6 +37,7 @@ import { retreatRegistrationsQuery } from '#/query/retreatRegistrationQueries'
 import type { RegistrationListSort } from '#/repositories/retreatRegistrationRepo'
 
 const NO_IDS: ReadonlySet<string> = new Set()
+const ROOM_RETREAT_STATUSES: readonly RetreatStatus[] = ['closed', 'finalized', 'finished']
 
 // Module-level so Query keeps the options' identity while the org units are unchanged.
 function toOrgUnitOptions(units: OrgUnit[]) {
@@ -40,8 +45,19 @@ function toOrgUnitOptions(units: OrgUnit[]) {
 }
 
 /** Body of the retreat detail "Đăng ký" tab (the shell owns the header, steps and tabs). */
-function RegistrationsTab({ retreat, claims }: { retreat: Retreat; claims: AuthClaims }) {
-  const [filters, setFilters] = useState<RegistrationFilterState>(INITIAL_REGISTRATION_FILTERS)
+function RegistrationsTab({
+  retreat,
+  claims,
+  initialOrgUnitId,
+}: {
+  retreat: Retreat
+  claims: AuthClaims
+  initialOrgUnitId: string | null
+}) {
+  const [filters, setFilters] = useState<RegistrationFilterState>({
+    ...INITIAL_REGISTRATION_FILTERS,
+    orgUnitId: initialOrgUnitId,
+  })
   const [proxyOpen, setProxyOpen] = useState(false)
   const [rejectIds, setRejectIds] = useState<string[] | null>(null)
   const [cancelId, setCancelId] = useState<string | null>(null)
@@ -58,6 +74,13 @@ function RegistrationsTab({ retreat, claims }: { retreat: Retreat; claims: AuthC
   const { review, cancel } = useRegistrationMutations(retreat.id, claims)
   const { mutate: reviewMutate } = review
   const { mutate: cancelMutate } = cancel
+
+  // R31: a giáo đoàn retreat takes rooms here (a hệ phái retreat's are on Tổng hợp).
+  const { room } = useOrgListMutations(retreat, claims)
+  const { mutateAsync: saveRoom } = room
+  const commitRoom = useCallback((id: string, value: string) => saveRoom({ id, room: value }), [saveRoom])
+  const roomRetreatStatus =
+    retreat.type === 'giao_doan' && ROOM_RETREAT_STATUSES.includes(retreat.status) ? retreat.status : null
 
   const runReview = useCallback(
     (variables: ReviewVariables, onDone?: () => void) => {
@@ -93,8 +116,19 @@ function RegistrationsTab({ retreat, claims }: { retreat: Retreat; claims: AuthC
 
   return (
     <Stack>
-      {/* Phase 5: the org-list strip (state of the Giáo đoàn's list, "Gửi danh sách chính thức")
-          goes here, and the room column between "Hình thức" and "Trạng thái" in RegistrationTable. */}
+      {retreat.type === 'he_phai' ? (
+        <OrgListStatusStrip
+          retreat={retreat}
+          claims={claims}
+          orgUnitId={isHePhaiScope(claims) ? filters.orgUnitId : claims.orgUnitId}
+        />
+      ) : (
+        <GiaoDoanFinalizeBar
+          retreat={retreat}
+          claims={claims}
+          pendingCount={list.data?.stats?.pending ?? null}
+        />
+      )}
       <RegistrationStatsStrip stats={list.data?.stats ?? null} />
 
       <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
@@ -129,6 +163,11 @@ function RegistrationsTab({ retreat, claims }: { retreat: Retreat; claims: AuthC
           {actionError}
         </Alert>
       )}
+      {room.error && (
+        <Alert color="red" role="alert">
+          {orgListErrorMessage(room.error)}
+        </Alert>
+      )}
 
       {list.isError && (
         <Stack gap="xs" align="flex-start">
@@ -145,6 +184,7 @@ function RegistrationsTab({ retreat, claims }: { retreat: Retreat; claims: AuthC
             items={items}
             extraFields={retreat.extraFields}
             showOrgUnit={showOrgUnit}
+            roomRetreatStatus={roomRetreatStatus}
             loading={list.isPending}
             refreshing={list.isPlaceholderData}
             sort={filters}
@@ -156,6 +196,7 @@ function RegistrationsTab({ retreat, claims }: { retreat: Retreat; claims: AuthC
             onReject={rejectRow}
             onReset={resetRow}
             onCancel={cancelRow}
+            onRoomCommit={commitRoom}
           />
           <AdminLoadMoreSentinel
             hasMore={list.hasNextPage}
@@ -204,7 +245,14 @@ function RegistrationsTab({ retreat, claims }: { retreat: Retreat; claims: AuthC
   )
 }
 
-export function RetreatRegistrationsPage({ retreatId }: { retreatId: string }) {
+/** `orgUnitId` pre-selects the Giáo đoàn filter (the "Xem" link of Tổng hợp). */
+export function RetreatRegistrationsPage({
+  retreatId,
+  orgUnitId = null,
+}: {
+  retreatId: string
+  orgUnitId?: string | null
+}) {
   const claim = useAdminClaim()
   const claims = claim.status === 'admin' ? { role: claim.role, orgUnitId: claim.orgUnitId } : null
   const manageRetreats = claims !== null && canManageRetreats(claims)
@@ -216,5 +264,5 @@ export function RetreatRegistrationsPage({ retreatId }: { retreatId: string }) {
   if (retreat.isError) return <QueryErrorAlert error={retreat.error} />
   if (!claims || !retreat.data) return <Loader aria-label="loading" />
 
-  return <RegistrationsTab retreat={retreat.data} claims={claims} />
+  return <RegistrationsTab retreat={retreat.data} claims={claims} initialOrgUnitId={orgUnitId} />
 }

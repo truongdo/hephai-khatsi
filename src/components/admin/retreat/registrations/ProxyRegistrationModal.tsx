@@ -11,6 +11,7 @@ import type { AuthClaims } from '#/domain/authClaims'
 import type { Retreat } from '#/domain/retreat'
 import { m } from '#/paraglide/messages'
 import { adminKeys } from '#/query/adminKeys'
+import { retreatOrgListKeys } from '#/query/retreatOrgListKeys'
 import { retreatRegistrationKeys } from '#/query/retreatRegistrationKeys'
 import {
   MEMBER_SEARCH_MIN_LENGTH,
@@ -120,6 +121,8 @@ function ProxyRegistrationForm({
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: retreatRegistrationKeys.all(retreat.id) }),
+        // The org list counts decide whether the list can be sent.
+        queryClient.invalidateQueries({ queryKey: retreatOrgListKeys.byRetreat(retreat.id) }),
         // The retreats list shows the registration count.
         queryClient.invalidateQueries({ queryKey: [...adminKeys.all, 'retreats'] }),
       ])

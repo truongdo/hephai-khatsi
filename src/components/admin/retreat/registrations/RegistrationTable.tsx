@@ -2,7 +2,7 @@ import { Checkbox, Table } from '@mantine/core'
 import { AdminDataTable } from '#/components/admin/AdminDataTable'
 import { AdminSortableTh } from '#/components/admin/AdminSortableTh'
 import type { useAdminListSelection } from '#/components/admin/useAdminListSelection'
-import type { RetreatExtraField } from '#/domain/retreat'
+import type { RetreatExtraField, RetreatStatus } from '#/domain/retreat'
 import { m } from '#/paraglide/messages'
 import type {
   RegistrationListItem,
@@ -13,13 +13,15 @@ import { RegistrationRow, type RegistrationRowProps } from './RegistrationRow'
 
 type RowHandlers = Pick<
   RegistrationRowProps,
-  'onToggle' | 'onApprove' | 'onReject' | 'onReset' | 'onCancel'
+  'onToggle' | 'onApprove' | 'onReject' | 'onReset' | 'onCancel' | 'onRoomCommit'
 >
 
 export type RegistrationTableProps = RowHandlers & {
   items: RegistrationListItem[]
   extraFields: RetreatExtraField[]
   showOrgUnit: boolean
+  /** Retreat status when the Phòng column is shown (R31), null when it is not. */
+  roomRetreatStatus: RetreatStatus | null
   /** First load: skeleton rows. */
   loading: boolean
   /** A filter or sort change is loading; the previous rows stay, dimmed. */
@@ -56,6 +58,7 @@ export function RegistrationTable({
   items,
   extraFields,
   showOrgUnit,
+  roomRetreatStatus,
   loading,
   refreshing,
   sort,
@@ -96,6 +99,7 @@ export function RegistrationTable({
             <SortTh column="haLap" label={m.retreat_review_col_ha_lap()} sort={sort} onSort={onSort} />
             <Table.Th>{m.retreat_review_col_answers()}</Table.Th>
             <Table.Th>{m.admin_retreat_registrations_col_registered_via()}</Table.Th>
+            {roomRetreatStatus && <Table.Th>{m.retreat_orglist_col_room()}</Table.Th>}
             <SortTh column="status" label={m.admin_retreat_registrations_col_status()} sort={sort} onSort={onSort} />
             <Table.Th>{m.admin_retreat_registrations_col_actions()}</Table.Th>
           </Table.Tr>
@@ -108,6 +112,7 @@ export function RegistrationTable({
               index={index}
               extraFields={extraFields}
               showOrgUnit={showOrgUnit}
+              roomRetreatStatus={roomRetreatStatus}
               selected={selection.selectedIds.has(item.registration.id)}
               busy={busyIds.has(item.registration.id)}
               {...handlers}

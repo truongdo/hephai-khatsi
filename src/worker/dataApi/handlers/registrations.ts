@@ -154,6 +154,13 @@ function orgListLockGuard(db: D1Database, retreatId: string, orgUnitId: string):
     .bind(retreatId, orgUnitId)
 }
 
+/** R5, R22: finalize freezes the attendee list (a giáo đoàn retreat has no org list lock). */
+function assertAttendeesEditable(retreat: Retreat): void {
+  if (retreat.status === 'finalized' || retreat.status === 'finished') {
+    throw new DomainError('INVALID_STATUS', 'Retreat is finalized; registrations are frozen')
+  }
+}
+
 /** `retreatId|orgUnitId` of the org parts whose list is sent or accepted, among these retreats. */
 async function lockedOrgParts(db: D1Database, retreatIds: readonly string[]): Promise<Set<string>> {
   const locked = new Set<string>()
@@ -288,7 +295,7 @@ const SORT_COLUMN_SQL: Record<ListSort, string> = {
 
 type ListOrder = { keys: OrderKey[]; idDir: 'ASC' | 'DESC'; orderBySql: string }
 
-function listOrder(sort: ListSort | undefined, sortDir: 'asc' | 'desc'): ListOrder {
+export function listOrder(sort: ListSort | undefined, sortDir: 'asc' | 'desc'): ListOrder {
   if (sort === undefined) {
     return { keys: DEFAULT_ORDER_KEYS, idDir: 'ASC', orderBySql: RETREAT_ATTENDEE_ORDER_SQL }
   }
@@ -298,7 +305,7 @@ function listOrder(sort: ListSort | undefined, sortDir: 'asc' | 'desc'): ListOrd
 }
 
 /** Rows after the cursor row in the order: (k0 > ?) OR (k0 = ? AND k1 > ?) OR … with each key's direction. */
-function keysetFilter(order: ListOrder, cursor: string): Filter {
+export function keysetFilter(order: ListOrder, cursor: string): Filter {
   const [encodedValues, lastId] = decodeCursor(cursor)
   let values: unknown
   try {
@@ -624,6 +631,7 @@ async function review(ctx: DataContext, input: ReviewInput): Promise<RetreatRegi
     const retreat = retreats.get(row.retreat_id)
     if (!retreat) throw new DomainError('NOT_FOUND', 'Retreat not found')
     authorize(canActOnOrgPart(caller, retreat, before.orgUnitId))
+    assertAttendeesEditable(retreat)
     if (before.status === 'cancelled') {
       throw new DomainError('INVALID_STATUS', 'A cancelled registration cannot be reviewed')
     }
@@ -667,6 +675,7 @@ async function cancel(ctx: DataContext, input: { id: string }): Promise<RetreatR
   const registration = registrationFromRow(row)
   const retreat = await readRetreat(db, registration.retreatId)
   authorize(canActOnOrgPart(caller, retreat, registration.orgUnitId))
+  assertAttendeesEditable(retreat)
   if (registration.status === 'cancelled') {
     throw new DomainError('INVALID_STATUS', 'Registration is already cancelled')
   }
