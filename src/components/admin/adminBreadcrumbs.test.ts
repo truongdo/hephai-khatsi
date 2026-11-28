@@ -68,6 +68,13 @@ describe('buildAdminBreadcrumbs', () => {
     ])
   })
 
+  it('builds diem-danh trail', () => {
+    expect(buildAdminBreadcrumbs('/admin/diem-danh')).toEqual([
+      { title: m.admin_title(), href: '/admin' },
+      { title: m.admin_nav_diem_danh() },
+    ])
+  })
+
   it('builds org-units trail', () => {
     expect(buildAdminBreadcrumbs('/admin/org-units')).toEqual([
       { title: m.admin_title(), href: '/admin' },

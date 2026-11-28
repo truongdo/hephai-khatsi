@@ -25,6 +25,10 @@ export function buildAdminBreadcrumbs(pathname: string): AdminBreadcrumb[] {
     return [rootCrumb(), { title: m.admin_nav_org_units() }]
   }
 
+  if (section === 'diem-danh') {
+    return [rootCrumb(), { title: m.admin_nav_diem_danh() }]
+  }
+
   if (section === 'temples') {
     if (rest.length === 0) {
       return [rootCrumb(), { title: m.admin_nav_temples() }]

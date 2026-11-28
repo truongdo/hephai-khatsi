@@ -15,7 +15,7 @@ import {
 } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { Link, useRouterState } from '@tanstack/react-router'
-import { BarChart3, CalendarDays, Home, List, LogOut } from 'lucide-react'
+import { BarChart3, CalendarDays, Home, List, LogOut, ScanLine } from 'lucide-react'
 import { m } from '#/paraglide/messages'
 import { useAdminClaim } from '#/auth/useAdminClaim'
 import { useAuth } from '#/auth/useAuth'
@@ -27,7 +27,7 @@ import { AdminNotificationsButton } from './AdminNotificationsButton'
 import { buildAdminBreadcrumbs } from './adminBreadcrumbs'
 import { isAdminNavItemActive } from './adminNavActive'
 
-type NavCapability = 'directory' | 'retreats'
+type NavCapability = 'directory' | 'retreats' | 'attendance'
 
 const allNavItems: {
   label: () => string
@@ -77,6 +77,12 @@ const allNavItems: {
     icon: CalendarDays,
     capability: 'retreats',
   },
+  {
+    label: () => m.admin_nav_diem_danh(),
+    to: '/admin/diem-danh',
+    icon: ScanLine,
+    capability: 'attendance',
+  },
 ]
 
 export function AdminShell({ children }: { children: ReactNode }) {
@@ -96,6 +102,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
     if (!claims) return false
     if (item.capability === 'directory') return canManageDirectory(claims)
     if (item.capability === 'retreats') return canManageRetreats(claims)
+    // Organizers reach the scan page from the retreat's Điểm danh tab.
+    if (item.capability === 'attendance') return claims.role === 'kiem_soat'
     return false
   })
 

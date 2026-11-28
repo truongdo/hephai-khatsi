@@ -111,6 +111,27 @@ describe('AdminShell', () => {
     expect(within(nav).queryByText(m.admin_nav_temple_stats())).toBeNull()
   })
 
+  it('shows only the Điểm danh nav for kiem_soat', async () => {
+    useAdminClaimMock.mockReturnValue({
+      status: 'admin',
+      uid: 'ks-uid',
+      role: 'kiem_soat',
+      orgUnitId: null,
+    })
+    renderShell('/admin/diem-danh')
+    const nav = await screen.findByRole('navigation')
+    const links = within(nav).getAllByRole('link')
+    expect(links.map((el) => el.textContent?.trim())).toEqual([m.admin_nav_diem_danh()])
+    expect(links[0].getAttribute('href')).toBe('/admin/diem-danh')
+    expect(within(nav).queryByText(m.admin_nav_retreats())).toBeNull()
+  })
+
+  it('keeps Điểm danh out of the main nav for retreat organizers', async () => {
+    renderShell()
+    const nav = await screen.findByRole('navigation')
+    expect(within(nav).queryByText(m.admin_nav_diem_danh())).toBeNull()
+  })
+
   it('shows directory nav for giao_doan_admin', async () => {
     useAdminClaimMock.mockReturnValue({
       status: 'admin',
