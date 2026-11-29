@@ -169,14 +169,25 @@ describe('verifyFirebaseUser', () => {
     mockJwksFetch()
     const token = await signToken(claims)
     const { verifyFirebaseUser } = await import('./verifyFirebaseAdmin')
-    expect(await verifyFirebaseUser(token, PROJECT_ID)).toEqual({ uid: UID, claims: expected })
+    expect(await verifyFirebaseUser(token, PROJECT_ID)).toEqual({ uid: UID, email: null, claims: expected })
   })
 
   it('returns null claims for a signed-in user without a role', async () => {
     mockJwksFetch()
     const token = await signToken({})
     const { verifyFirebaseUser } = await import('./verifyFirebaseAdmin')
-    expect(await verifyFirebaseUser(token, PROJECT_ID)).toEqual({ uid: UID, claims: null })
+    expect(await verifyFirebaseUser(token, PROJECT_ID)).toEqual({ uid: UID, email: null, claims: null })
+  })
+
+  it('returns the email lowercased', async () => {
+    mockJwksFetch()
+    const token = await signToken({ email: 'Staff@Example.VN' })
+    const { verifyFirebaseUser } = await import('./verifyFirebaseAdmin')
+    expect(await verifyFirebaseUser(token, PROJECT_ID)).toEqual({
+      uid: UID,
+      email: 'staff@example.vn',
+      claims: null,
+    })
   })
 
   it('returns null for an invalid token', async () => {

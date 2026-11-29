@@ -1,170 +1,183 @@
 import { describe, expect, it } from 'vitest'
 import type { RetreatRegistration } from '#/domain/retreatRegistration'
 import { retreatRegistrationId } from '#/domain/retreatRegistration'
-import type { AdminListPage } from '#/repositories/adminListTypes'
 import type {
-  RegistrationReviewPatch,
+  ProxyRegistrationInput,
+  RegistrationListItem,
+  RegistrationMemberHit,
   RetreatRegistrationStore,
 } from './retreatRegistrationRepo'
+
+const NOW = '2026-07-19T10:00:00.000Z'
 
 function sampleRegistration(
   overrides: Partial<RetreatRegistration> & Pick<RetreatRegistration, 'retreatId' | 'memberId'>,
 ): RetreatRegistration {
   const id = retreatRegistrationId(overrides.retreatId, overrides.memberId)
-  const now = overrides.createdAt ?? '2026-07-19T10:00:00.000Z'
+  const now = overrides.createdAt ?? NOW
   return {
     id,
     retreatId: overrides.retreatId,
     memberId: overrides.memberId,
     orgUnitId: overrides.orgUnitId ?? 'gd-i',
-    registeredVia: overrides.registeredVia ?? 'self',
-    registeredBy: overrides.registeredBy ?? null,
+    registeredVia: overrides.registeredVia ?? 'proxy',
+    registeredBy: overrides.registeredBy ?? 'admin-1',
     extraAnswers: overrides.extraAnswers ?? {},
     status: overrides.status ?? 'pending',
     rejectionReason: overrides.rejectionReason ?? null,
     approvedBy: overrides.approvedBy ?? null,
     approvedAt: overrides.approvedAt ?? null,
+    participation: null,
+    room: null,
+    qrToken: null,
+    withdrawReason: null,
+    cancelledBy: null,
+    cancelledAt: null,
     createdAt: now,
     updatedAt: overrides.updatedAt ?? now,
   }
 }
 
-function listByRetreatInMemory(
-  registrations: Iterable<RetreatRegistration>,
-  input: { retreatId: string; limit?: number; cursor?: string },
-): AdminListPage<RetreatRegistration> {
-  const limit = input.limit ?? 25
-  let items = [...registrations].filter((reg) => reg.retreatId === input.retreatId)
-  items.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-
-  if (input.cursor) {
-    const cursorIdx = items.findIndex((item) => item.id === input.cursor)
-    if (cursorIdx >= 0) {
-      items = items.slice(cursorIdx + 1)
-    }
+function listItem(registration: RetreatRegistration): RegistrationListItem {
+  return {
+    registration,
+    member: {
+      id: registration.memberId,
+      phapDanh: registration.memberId,
+      theDanh: null,
+      dienThoai: null,
+      sanghaType: 'tang',
+      giaoPhamHePhaiRank: null,
+      thoGioiTyKheoYear: null,
+      haLap: null,
+    },
+    orgUnit: { id: registration.orgUnitId, name: registration.orgUnitId, sortOrder: 1 },
+    warnings: [],
   }
-
-  const page = items.slice(0, limit)
-  const nextCursor = items.length > limit ? page[page.length - 1]!.id : null
-  return { items: page, nextCursor }
 }
 
+// In-memory stand-in with the Worker's list / review / cancel semantics, to
+// pin down the contract callers rely on (cancelled rows are never listed, a
+// review returns the updated rows in `ids` order).
 function createMemoryRetreatRegistrationStore(): RetreatRegistrationStore & {
   registrations: Map<string, RetreatRegistration>
 } {
   const registrations = new Map<string, RetreatRegistration>()
 
+  const read = (id: string): RetreatRegistration => {
+    const found = registrations.get(id)
+    if (!found) throw new Error(`Missing registration ${id}`)
+    return found
+  }
+
   return {
     registrations,
-    async create(reg: RetreatRegistration) {
-      registrations.set(reg.id, reg)
+    async create(input: ProxyRegistrationInput) {
+      const registration = sampleRegistration({
+        retreatId: input.retreatId,
+        memberId: input.memberId,
+        extraAnswers: input.extraAnswers,
+      })
+      registrations.set(registration.id, registration)
+      return registration
     },
     async getById(id: string) {
       return registrations.get(id) ?? null
     },
-    async listByRetreat(input) {
-      return listByRetreatInMemory(registrations.values(), input)
-    },
-    async updateReview(ids: string[], patch: RegistrationReviewPatch) {
-      for (const id of ids) {
-        const existing = registrations.get(id)
-        if (!existing) throw new Error(`Missing registration ${id}`)
-        registrations.set(id, { ...existing, ...patch })
+    async list(input) {
+      const listed = [...registrations.values()].filter(
+        (reg) =>
+          reg.retreatId === input.retreatId &&
+          reg.status !== 'cancelled' &&
+          (!input.status || reg.status === input.status),
+      )
+      const all = [...registrations.values()].filter(
+        (reg) => reg.retreatId === input.retreatId && reg.status !== 'cancelled',
+      )
+      const count = (status: string) => all.filter((reg) => reg.status === status).length
+      return {
+        items: listed.map(listItem),
+        nextCursor: null,
+        stats: {
+          total: all.length,
+          pending: count('pending'),
+          approved: count('approved'),
+          rejected: count('rejected'),
+        },
       }
+    },
+    async review(input) {
+      return input.ids.map((id) => {
+        const next: RetreatRegistration = {
+          ...read(id),
+          status: input.status,
+          approvedBy: input.status === 'pending' ? null : 'admin-1',
+          approvedAt: input.status === 'pending' ? null : NOW,
+          rejectionReason: input.status === 'rejected' ? (input.rejectionReason ?? null) : null,
+        }
+        registrations.set(id, next)
+        return next
+      })
+    },
+    async cancel(id: string) {
+      const next: RetreatRegistration = { ...read(id), status: 'cancelled', cancelledBy: 'admin-1', cancelledAt: NOW }
+      registrations.set(id, next)
+      return next
+    },
+    async searchMembers() {
+      return { items: [] as RegistrationMemberHit[] }
     },
   }
 }
 
 describe('RetreatRegistrationStore memory contract', () => {
-  it('create then getById round-trips registration data', async () => {
+  it('create then getById round-trips the proxy registration', async () => {
     const store = createMemoryRetreatRegistrationStore()
-    const reg = sampleRegistration({ retreatId: 'retreat-1', memberId: 'gd-i_tang_001' })
+    const reg = await store.create({
+      retreatId: 'retreat-1',
+      memberId: 'gd-i_tang_001',
+      extraAnswers: { note: 'a' },
+    })
 
-    await store.create(reg)
+    expect(reg).toMatchObject({ registeredVia: 'proxy', status: 'pending', extraAnswers: { note: 'a' } })
     expect(await store.getById(reg.id)).toEqual(reg)
   })
 
-  it('listByRetreat filters by retreatId and orders by createdAt desc', async () => {
+  it('list filters by retreat and status, omits cancelled, and counts stats', async () => {
     const store = createMemoryRetreatRegistrationStore()
-    const retreatId = 'retreat-1'
-    const older = sampleRegistration({
-      retreatId,
-      memberId: 'gd-i_tang_001',
-      createdAt: '2026-07-19T01:00:00.000Z',
-      updatedAt: '2026-07-19T01:00:00.000Z',
-    })
-    const newer = sampleRegistration({
-      retreatId,
-      memberId: 'gd-i_tang_002',
-      createdAt: '2026-07-19T03:00:00.000Z',
-      updatedAt: '2026-07-19T03:00:00.000Z',
-    })
-    const otherRetreat = sampleRegistration({
-      retreatId: 'retreat-2',
-      memberId: 'gd-i_tang_003',
-    })
+    const a = await store.create({ retreatId: 'r1', memberId: 'm1', extraAnswers: {} })
+    const b = await store.create({ retreatId: 'r1', memberId: 'm2', extraAnswers: {} })
+    const c = await store.create({ retreatId: 'r1', memberId: 'm3', extraAnswers: {} })
+    await store.create({ retreatId: 'r2', memberId: 'm4', extraAnswers: {} })
+    await store.review({ ids: [b.id], status: 'approved' })
+    await store.cancel(c.id)
 
-    await store.create(older)
-    await store.create(newer)
-    await store.create(otherRetreat)
+    const all = await store.list({ retreatId: 'r1' })
+    expect(all.items.map((item) => item.registration.id).sort()).toEqual([a.id, b.id].sort())
+    expect(all.stats).toEqual({ total: 2, pending: 1, approved: 1, rejected: 0 })
 
-    const page = await store.listByRetreat({ retreatId, limit: 25 })
-    expect(page.items.map((r) => r.id)).toEqual([newer.id, older.id])
-    expect(page.nextCursor).toBeNull()
+    const approved = await store.list({ retreatId: 'r1', status: 'approved' })
+    expect(approved.items.map((item) => item.registration.id)).toEqual([b.id])
+    expect(approved.stats?.total).toBe(2)
   })
 
-  it('paginates listByRetreat with cursor', async () => {
+  it('review returns the updated registrations and can reset to pending', async () => {
     const store = createMemoryRetreatRegistrationStore()
-    const retreatId = 'retreat-1'
-    const r1 = sampleRegistration({
-      retreatId,
-      memberId: 'gd-i_tang_001',
-      createdAt: '2026-07-19T03:00:00.000Z',
-      updatedAt: '2026-07-19T03:00:00.000Z',
-    })
-    const r2 = sampleRegistration({
-      retreatId,
-      memberId: 'gd-i_tang_002',
-      createdAt: '2026-07-19T02:00:00.000Z',
-      updatedAt: '2026-07-19T02:00:00.000Z',
-    })
+    const a = await store.create({ retreatId: 'r1', memberId: 'm1', extraAnswers: {} })
+    const b = await store.create({ retreatId: 'r1', memberId: 'm2', extraAnswers: {} })
 
-    await store.create(r1)
-    await store.create(r2)
+    const rejected = await store.review({ ids: [b.id, a.id], status: 'rejected', rejectionReason: 'đủ chỉ tiêu' })
+    expect(rejected.map((reg) => reg.id)).toEqual([b.id, a.id])
+    expect(rejected[0]).toMatchObject({ status: 'rejected', approvedBy: 'admin-1', rejectionReason: 'đủ chỉ tiêu' })
 
-    const page1 = await store.listByRetreat({ retreatId, limit: 1 })
-    expect(page1.items.map((r) => r.id)).toEqual([r1.id])
-    expect(page1.nextCursor).toBe(r1.id)
-
-    const page2 = await store.listByRetreat({
-      retreatId,
-      limit: 1,
-      cursor: page1.nextCursor!,
-    })
-    expect(page2.items.map((r) => r.id)).toEqual([r2.id])
-    expect(page2.nextCursor).toBeNull()
+    const [reset] = await store.review({ ids: [a.id], status: 'pending' })
+    expect(reset).toMatchObject({ status: 'pending', approvedBy: null, rejectionReason: null })
   })
 
-  it('updateReview patches status fields for each id', async () => {
+  it('cancel marks the registration cancelled', async () => {
     const store = createMemoryRetreatRegistrationStore()
-    const a = sampleRegistration({ retreatId: 'r1', memberId: 'm1' })
-    const b = sampleRegistration({ retreatId: 'r1', memberId: 'm2' })
-    await store.create(a)
-    await store.create(b)
+    const reg = await store.create({ retreatId: 'r1', memberId: 'm1', extraAnswers: {} })
 
-    await store.updateReview([a.id, b.id], {
-      status: 'rejected',
-      approvedBy: 'admin-1',
-      approvedAt: '2026-07-30T12:00:00.000Z',
-      rejectionReason: 'đủ chỉ tiêu',
-      updatedAt: '2026-07-30T12:00:00.000Z',
-    })
-
-    expect(await store.getById(a.id)).toMatchObject({
-      status: 'rejected',
-      approvedBy: 'admin-1',
-      rejectionReason: 'đủ chỉ tiêu',
-    })
-    expect(await store.getById(b.id)).toMatchObject({ status: 'rejected' })
+    expect(await store.cancel(reg.id)).toMatchObject({ status: 'cancelled', cancelledBy: 'admin-1' })
   })
 })

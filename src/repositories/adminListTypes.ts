@@ -1,4 +1,4 @@
-import type { RetreatStatus } from '#/domain/retreat'
+import type { Retreat, RetreatLoai, RetreatStatus, RetreatType } from '#/domain/retreat'
 import type { Member, RecordStatus, SanghaType, Temple } from '#/domain/types'
 
 export type AdminSortDir = 'asc' | 'desc'
@@ -26,9 +26,19 @@ export type ListTemplesAdminInput = {
 
 export type ListRetreatsAdminInput = {
   orgUnitId?: string
+  /** Cấp tổ chức filter (5.1). */
+  type?: RetreatType
+  loai?: RetreatLoai
   status?: RetreatStatus
   limit?: number
   cursor?: string
+}
+
+/** List row for admin retreats (5.1): counts in one request. */
+export type RetreatAdminListItem = Retreat & {
+  registrationCount: number
+  /** Giáo đoàn viewer's own count on a hệ phái retreat. */
+  myOrgRegistrationCount?: number
 }
 
 export type ListMembersAdminInput = {

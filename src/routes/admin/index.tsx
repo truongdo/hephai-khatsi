@@ -1,6 +1,4 @@
 import { Navigate, createFileRoute } from '@tanstack/react-router'
-import { Stack, Text, Title } from '@mantine/core'
-import { m } from '#/paraglide/messages'
 import { useAdminClaim } from '#/auth/useAdminClaim'
 import { canManageDirectory, canManageRetreats } from '#/domain/authClaims'
 
@@ -21,11 +19,6 @@ function AdminIndexPage() {
   if (canManageRetreats(claims)) {
     return <Navigate to="/admin/retreats" />
   }
-
-  return (
-    <Stack maw={480} mx="auto" p="xl" gap="sm">
-      <Title order={1}>{m.admin_kiem_soat_empty_title()}</Title>
-      <Text>{m.admin_kiem_soat_empty_body()}</Text>
-    </Stack>
-  )
+  // The remaining role is kiem_soat, whose only screen is the scan page.
+  return <Navigate to="/admin/diem-danh" />
 }

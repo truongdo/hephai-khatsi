@@ -1,5 +1,5 @@
 import { MantineProvider } from '@mantine/core'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { m } from '#/paraglide/messages'
@@ -33,19 +33,20 @@ beforeAll(() => {
 function renderEntry(
   props: Partial<React.ComponentProps<typeof RetreatRegistrationEntry>> = {},
 ) {
-  const onSubmit = vi.fn()
+  const onStart = vi.fn(async () => 'found' as const)
+  const onVerify = vi.fn(async () => {})
   const result = render(
     <MantineProvider theme={theme} defaultColorScheme="light">
       <RetreatRegistrationEntry
         retreatName="Khóa tu mùa hè"
         orgUnitName="Giáo đoàn I"
-        pending={false}
-        onSubmit={onSubmit}
+        onStart={onStart}
+        onVerify={onVerify}
         {...props}
       />
     </MantineProvider>,
   )
-  return { ...result, onSubmit }
+  return { ...result, onStart, onVerify }
 }
 
 describe('RetreatRegistrationEntry', () => {
@@ -58,39 +59,40 @@ describe('RetreatRegistrationEntry', () => {
     expect(screen.getByText('Giáo đoàn I')).toBeTruthy()
     expect(screen.queryByRole('radio', { name: m.filler_type_tang() })).toBeNull()
     expect(screen.queryByRole('radio', { name: m.filler_type_ni() })).toBeNull()
-    expect(screen.getByRole('textbox', { name: m.filler_phone_label() })).toBeTruthy()
-    expect(screen.getByRole('button', { name: m.filler_continue() })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: m.retreat_portal_field_phone() })).toBeTruthy()
+    expect(screen.getByRole('button', { name: m.retreat_portal_continue() })).toBeTruthy()
   })
 
-  it('submits phone only', async () => {
+  it('hides the org unit for hệ phái retreats', () => {
+    renderEntry({ orgUnitName: undefined })
+    expect(screen.queryByText(m.filler_org_label())).toBeNull()
+  })
+
+  it('looks the phone up and then asks for CCCD and ngày sinh', async () => {
     const user = userEvent.setup()
-    const { onSubmit } = renderEntry()
+    const { onStart } = renderEntry()
 
     await user.type(
-      screen.getByRole('textbox', { name: m.filler_phone_label() }),
+      screen.getByRole('textbox', { name: m.retreat_portal_field_phone() }),
       '0901234567',
     )
-    await user.click(screen.getByRole('button', { name: m.filler_continue() }))
+    await user.click(screen.getByRole('button', { name: m.retreat_portal_continue() }))
 
-    expect(onSubmit).toHaveBeenCalledWith({
-      phone: '0901234567',
-    })
+    expect(onStart).toHaveBeenCalledWith('0901234567')
+    expect(await screen.findByRole('textbox', { name: m.retreat_portal_field_cccd() })).toBeTruthy()
   })
 
-  it('shows member pick list when matches provided', () => {
-    renderEntry({
-      memberMatches: [
-        { id: 'm1', label: 'Minh Tam' },
-        { id: 'm2', label: 'Minh Tam 2' },
-      ],
-      onPickMember: vi.fn(),
-      onCreateMember: vi.fn(),
-    })
+  it('hands an unknown phone to onNotFound', async () => {
+    const user = userEvent.setup()
+    const onNotFound = vi.fn()
+    renderEntry({ onStart: async () => 'not_found', onNotFound })
 
-    expect(screen.getByText(m.filler_identity_pick_member())).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Minh Tam' })).toBeTruthy()
-    expect(
-      screen.getByRole('button', { name: m.filler_identity_create_member() }),
-    ).toBeTruthy()
+    await user.type(
+      screen.getByRole('textbox', { name: m.retreat_portal_field_phone() }),
+      '0901234567',
+    )
+    await user.click(screen.getByRole('button', { name: m.retreat_portal_continue() }))
+
+    await waitFor(() => expect(onNotFound).toHaveBeenCalledWith('0901234567'))
   })
 })

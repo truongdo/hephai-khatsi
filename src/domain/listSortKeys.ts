@@ -38,10 +38,23 @@ export function buildMemberListSortKeys(input: {
   }
 }
 
+/** Year of thọ giới Tỳ-kheo / Tỳ-kheo-ni for attendee sort (R24). */
+export function thoGioiTyKheoYearFromMember(
+  member: Pick<Member, 'sanghaType' | 'gioiTyKheo' | 'gioiTyKheoNi'>,
+): number | null {
+  const precept = member.sanghaType === 'tang' ? member.gioiTyKheo : member.gioiTyKheoNi
+  const raw = precept?.ngayHePhai || precept?.ngayGh || ''
+  if (raw.length < 4) return null
+  const year = Number(raw.slice(0, 4))
+  return Number.isFinite(year) ? year : null
+}
+
 export function buildMemberDerivedSortFields(
   member: Member,
   orgUnitName: string,
-): Pick<Member, 'orgUnitName' | 'giaoPhamHePhaiRankOrder' | 'sapXepHaLap' | 'haLapTabRank'> {
+): Pick<Member, 'orgUnitName' | 'giaoPhamHePhaiRankOrder' | 'sapXepHaLap' | 'haLapTabRank'> & {
+  thoGioiTyKheoYear: number | null
+} {
   return {
     ...buildMemberListSortKeys({
       sanghaType: member.sanghaType,
@@ -50,5 +63,6 @@ export function buildMemberDerivedSortFields(
     }),
     sapXepHaLap: buildMemberHaLapSortKeyFromMember(member),
     haLapTabRank: memberHaLapTabRank(member),
+    thoGioiTyKheoYear: thoGioiTyKheoYearFromMember(member),
   }
 }

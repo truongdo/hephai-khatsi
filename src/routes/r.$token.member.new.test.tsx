@@ -3,7 +3,11 @@ import { MantineProvider } from '@mantine/core'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RegistrationRouteProvider } from '#/components/registration/registrationRouteContext'
-import type { RetreatStatus } from '#/domain/retreat'
+import {
+  DEFAULT_RETREAT_CERTIFICATE,
+  DEFAULT_RETREAT_DOI_TUONG,
+  type RetreatStatus,
+} from '#/domain/retreat'
 import type { Invite } from '#/domain/types'
 import { m } from '#/paraglide/messages'
 import { theme } from '../theme'
@@ -41,7 +45,13 @@ const openRetreat = {
   name: 'Khóa tu mùa hè',
   diaDiem: 'Chùa A',
   noiDung: 'Nội dung',
-  doiTuongThamDu: 'Tăng ni',
+  loai: 'khac' as const,
+  code: 'abc123',
+  doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: 'Tăng ni' },
+  participatingOrgUnitIds: 'all' as const,
+  certificate: { ...DEFAULT_RETREAT_CERTIFICATE },
+  finalizedAt: null,
+  finishedAt: null,
   thoiGianBatDau: '2026-08-01T08:00:00.000Z',
   thoiGianKetThuc: '2026-08-10T18:00:00.000Z',
   dangKyMoTu: '2026-07-01T00:00:00.000Z',

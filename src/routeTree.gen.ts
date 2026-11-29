@@ -11,12 +11,18 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as KRouteImport } from './routes/k'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminDiemDanhRouteImport } from './routes/admin/diem-danh'
 import { Route as AdminOrgUnitsRouteImport } from './routes/admin/org-units'
 import { Route as AdminRetreatsRouteImport } from './routes/admin/retreats'
 import { Route as AdminTemplesRouteImport } from './routes/admin/temples'
+import { Route as CnSoRouteImport } from './routes/cn.$so'
 import { Route as FTokenRouteImport } from './routes/f.$token'
+import { Route as KIndexRouteImport } from './routes/k.index'
+import { Route as KCuaToiRouteImport } from './routes/k.cua-toi'
+import { Route as KVerifyRouteImport } from './routes/k.verify'
 import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as AdminMembersIdRouteImport } from './routes/admin/members.$id'
 import { Route as AdminMembersNewRouteImport } from './routes/admin/members.new'
@@ -31,9 +37,15 @@ import { Route as AdminTemplesIdRouteImport } from './routes/admin/temples.$id'
 import { Route as AdminTemplesNewRouteImport } from './routes/admin/temples.new'
 import { Route as AdminTemplesStatsRouteImport } from './routes/admin/temples.stats'
 import { Route as FTokenIndexRouteImport } from './routes/f.$token.index'
+import { Route as KRegisterRetreatIdRouteImport } from './routes/k.register.$retreatId'
 import { Route as RTokenIndexRouteImport } from './routes/r.$token.index'
 import { Route as AdminRetreatsIdIndexRouteImport } from './routes/admin/retreats.$id.index'
+import { Route as AdminRetreatsIdAttendanceRouteImport } from './routes/admin/retreats.$id.attendance'
+import { Route as AdminRetreatsIdCardsRouteImport } from './routes/admin/retreats.$id.cards'
+import { Route as AdminRetreatsIdFinishRouteImport } from './routes/admin/retreats.$id.finish'
 import { Route as AdminRetreatsIdRegistrationsRouteImport } from './routes/admin/retreats.$id.registrations'
+import { Route as AdminRetreatsIdSummaryRouteImport } from './routes/admin/retreats.$id.summary'
+import { Route as AdminRetreatsIdEditRouteImport } from './routes/admin/retreats.$id_.edit'
 import { Route as FTokenEditMemberRouteImport } from './routes/f.$token.edit.member'
 import { Route as FTokenEditTempleRouteImport } from './routes/f.$token.edit.temple'
 import { Route as RTokenMemberNewRouteImport } from './routes/r.$token.member.new'
@@ -53,6 +65,11 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const KRoute = KRouteImport.update({
+  id: '/k',
+  path: '/k',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -61,6 +78,11 @@ const LoginRoute = LoginRouteImport.update({
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDiemDanhRoute = AdminDiemDanhRouteImport.update({
+  id: '/diem-danh',
+  path: '/diem-danh',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminOrgUnitsRoute = AdminOrgUnitsRouteImport.update({
@@ -78,10 +100,30 @@ const AdminTemplesRoute = AdminTemplesRouteImport.update({
   path: '/temples',
   getParentRoute: () => AdminRoute,
 } as any)
+const CnSoRoute = CnSoRouteImport.update({
+  id: '/cn/$so',
+  path: '/cn/$so',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FTokenRoute = FTokenRouteImport.update({
   id: '/f/$token',
   path: '/f/$token',
   getParentRoute: () => rootRouteImport,
+} as any)
+const KIndexRoute = KIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => KRoute,
+} as any)
+const KCuaToiRoute = KCuaToiRouteImport.update({
+  id: '/cua-toi',
+  path: '/cua-toi',
+  getParentRoute: () => KRoute,
+} as any)
+const KVerifyRoute = KVerifyRouteImport.update({
+  id: '/verify',
+  path: '/verify',
+  getParentRoute: () => KRoute,
 } as any)
 const RTokenRoute = RTokenRouteImport.update({
   id: '/r/$token',
@@ -153,6 +195,11 @@ const FTokenIndexRoute = FTokenIndexRouteImport.update({
   path: '/',
   getParentRoute: () => FTokenRoute,
 } as any)
+const KRegisterRetreatIdRoute = KRegisterRetreatIdRouteImport.update({
+  id: '/register/$retreatId',
+  path: '/register/$retreatId',
+  getParentRoute: () => KRoute,
+} as any)
 const RTokenIndexRoute = RTokenIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -163,12 +210,38 @@ const AdminRetreatsIdIndexRoute = AdminRetreatsIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRetreatsIdRoute,
 } as any)
+const AdminRetreatsIdAttendanceRoute =
+  AdminRetreatsIdAttendanceRouteImport.update({
+    id: '/attendance',
+    path: '/attendance',
+    getParentRoute: () => AdminRetreatsIdRoute,
+  } as any)
+const AdminRetreatsIdCardsRoute = AdminRetreatsIdCardsRouteImport.update({
+  id: '/cards',
+  path: '/cards',
+  getParentRoute: () => AdminRetreatsIdRoute,
+} as any)
+const AdminRetreatsIdFinishRoute = AdminRetreatsIdFinishRouteImport.update({
+  id: '/finish',
+  path: '/finish',
+  getParentRoute: () => AdminRetreatsIdRoute,
+} as any)
 const AdminRetreatsIdRegistrationsRoute =
   AdminRetreatsIdRegistrationsRouteImport.update({
     id: '/registrations',
     path: '/registrations',
     getParentRoute: () => AdminRetreatsIdRoute,
   } as any)
+const AdminRetreatsIdSummaryRoute = AdminRetreatsIdSummaryRouteImport.update({
+  id: '/summary',
+  path: '/summary',
+  getParentRoute: () => AdminRetreatsIdRoute,
+} as any)
+const AdminRetreatsIdEditRoute = AdminRetreatsIdEditRouteImport.update({
+  id: '/$id_/edit',
+  path: '/$id/edit',
+  getParentRoute: () => AdminRetreatsRoute,
+} as any)
 const FTokenEditMemberRoute = FTokenEditMemberRouteImport.update({
   id: '/edit/member',
   path: '/edit/member',
@@ -215,13 +288,19 @@ const FTokenEditTempleTempleIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/k': typeof KRouteWithChildren
   '/login': typeof LoginRoute
+  '/admin/diem-danh': typeof AdminDiemDanhRoute
   '/admin/org-units': typeof AdminOrgUnitsRoute
   '/admin/retreats': typeof AdminRetreatsRouteWithChildren
   '/admin/temples': typeof AdminTemplesRouteWithChildren
+  '/cn/$so': typeof CnSoRoute
   '/f/$token': typeof FTokenRouteWithChildren
+  '/k/cua-toi': typeof KCuaToiRoute
+  '/k/verify': typeof KVerifyRoute
   '/r/$token': typeof RTokenRouteWithChildren
   '/admin/': typeof AdminIndexRoute
+  '/k/': typeof KIndexRoute
   '/admin/members/$id': typeof AdminMembersIdRoute
   '/admin/members/new': typeof AdminMembersNewRoute
   '/admin/members/ni': typeof AdminMembersNiRoute
@@ -232,11 +311,17 @@ export interface FileRoutesByFullPath {
   '/admin/temples/$id': typeof AdminTemplesIdRoute
   '/admin/temples/new': typeof AdminTemplesNewRoute
   '/admin/temples/stats': typeof AdminTemplesStatsRoute
+  '/k/register/$retreatId': typeof KRegisterRetreatIdRoute
   '/admin/retreats/': typeof AdminRetreatsIndexRoute
   '/admin/temples/': typeof AdminTemplesIndexRoute
   '/f/$token/': typeof FTokenIndexRoute
   '/r/$token/': typeof RTokenIndexRoute
+  '/admin/retreats/$id/attendance': typeof AdminRetreatsIdAttendanceRoute
+  '/admin/retreats/$id/cards': typeof AdminRetreatsIdCardsRoute
+  '/admin/retreats/$id/finish': typeof AdminRetreatsIdFinishRoute
   '/admin/retreats/$id/registrations': typeof AdminRetreatsIdRegistrationsRoute
+  '/admin/retreats/$id/summary': typeof AdminRetreatsIdSummaryRoute
+  '/admin/retreats/$id/edit': typeof AdminRetreatsIdEditRoute
   '/f/$token/edit/member': typeof FTokenEditMemberRouteWithChildren
   '/f/$token/edit/temple': typeof FTokenEditTempleRouteWithChildren
   '/r/$token/member/new': typeof RTokenMemberNewRoute
@@ -250,8 +335,13 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/admin/diem-danh': typeof AdminDiemDanhRoute
   '/admin/org-units': typeof AdminOrgUnitsRoute
+  '/cn/$so': typeof CnSoRoute
+  '/k/cua-toi': typeof KCuaToiRoute
+  '/k/verify': typeof KVerifyRoute
   '/admin': typeof AdminIndexRoute
+  '/k': typeof KIndexRoute
   '/admin/members/$id': typeof AdminMembersIdRoute
   '/admin/members/new': typeof AdminMembersNewRoute
   '/admin/members/ni': typeof AdminMembersNiRoute
@@ -261,11 +351,17 @@ export interface FileRoutesByTo {
   '/admin/temples/$id': typeof AdminTemplesIdRoute
   '/admin/temples/new': typeof AdminTemplesNewRoute
   '/admin/temples/stats': typeof AdminTemplesStatsRoute
+  '/k/register/$retreatId': typeof KRegisterRetreatIdRoute
   '/admin/retreats': typeof AdminRetreatsIndexRoute
   '/admin/temples': typeof AdminTemplesIndexRoute
   '/f/$token': typeof FTokenIndexRoute
   '/r/$token': typeof RTokenIndexRoute
+  '/admin/retreats/$id/attendance': typeof AdminRetreatsIdAttendanceRoute
+  '/admin/retreats/$id/cards': typeof AdminRetreatsIdCardsRoute
+  '/admin/retreats/$id/finish': typeof AdminRetreatsIdFinishRoute
   '/admin/retreats/$id/registrations': typeof AdminRetreatsIdRegistrationsRoute
+  '/admin/retreats/$id/summary': typeof AdminRetreatsIdSummaryRoute
+  '/admin/retreats/$id/edit': typeof AdminRetreatsIdEditRoute
   '/r/$token/member/new': typeof RTokenMemberNewRoute
   '/r/$token/register/$memberId': typeof RTokenRegisterMemberIdRoute
   '/admin/retreats/$id': typeof AdminRetreatsIdIndexRoute
@@ -278,13 +374,19 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/k': typeof KRouteWithChildren
   '/login': typeof LoginRoute
+  '/admin/diem-danh': typeof AdminDiemDanhRoute
   '/admin/org-units': typeof AdminOrgUnitsRoute
   '/admin/retreats': typeof AdminRetreatsRouteWithChildren
   '/admin/temples': typeof AdminTemplesRouteWithChildren
+  '/cn/$so': typeof CnSoRoute
   '/f/$token': typeof FTokenRouteWithChildren
+  '/k/cua-toi': typeof KCuaToiRoute
+  '/k/verify': typeof KVerifyRoute
   '/r/$token': typeof RTokenRouteWithChildren
   '/admin/': typeof AdminIndexRoute
+  '/k/': typeof KIndexRoute
   '/admin/members/$id': typeof AdminMembersIdRoute
   '/admin/members/new': typeof AdminMembersNewRoute
   '/admin/members/ni': typeof AdminMembersNiRoute
@@ -295,11 +397,17 @@ export interface FileRoutesById {
   '/admin/temples/$id': typeof AdminTemplesIdRoute
   '/admin/temples/new': typeof AdminTemplesNewRoute
   '/admin/temples/stats': typeof AdminTemplesStatsRoute
+  '/k/register/$retreatId': typeof KRegisterRetreatIdRoute
   '/admin/retreats/': typeof AdminRetreatsIndexRoute
   '/admin/temples/': typeof AdminTemplesIndexRoute
   '/f/$token/': typeof FTokenIndexRoute
   '/r/$token/': typeof RTokenIndexRoute
+  '/admin/retreats/$id/attendance': typeof AdminRetreatsIdAttendanceRoute
+  '/admin/retreats/$id/cards': typeof AdminRetreatsIdCardsRoute
+  '/admin/retreats/$id/finish': typeof AdminRetreatsIdFinishRoute
   '/admin/retreats/$id/registrations': typeof AdminRetreatsIdRegistrationsRoute
+  '/admin/retreats/$id/summary': typeof AdminRetreatsIdSummaryRoute
+  '/admin/retreats/$id_/edit': typeof AdminRetreatsIdEditRoute
   '/f/$token/edit/member': typeof FTokenEditMemberRouteWithChildren
   '/f/$token/edit/temple': typeof FTokenEditTempleRouteWithChildren
   '/r/$token/member/new': typeof RTokenMemberNewRoute
@@ -315,13 +423,19 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/k'
     | '/login'
+    | '/admin/diem-danh'
     | '/admin/org-units'
     | '/admin/retreats'
     | '/admin/temples'
+    | '/cn/$so'
     | '/f/$token'
+    | '/k/cua-toi'
+    | '/k/verify'
     | '/r/$token'
     | '/admin/'
+    | '/k/'
     | '/admin/members/$id'
     | '/admin/members/new'
     | '/admin/members/ni'
@@ -332,11 +446,17 @@ export interface FileRouteTypes {
     | '/admin/temples/$id'
     | '/admin/temples/new'
     | '/admin/temples/stats'
+    | '/k/register/$retreatId'
     | '/admin/retreats/'
     | '/admin/temples/'
     | '/f/$token/'
     | '/r/$token/'
+    | '/admin/retreats/$id/attendance'
+    | '/admin/retreats/$id/cards'
+    | '/admin/retreats/$id/finish'
     | '/admin/retreats/$id/registrations'
+    | '/admin/retreats/$id/summary'
+    | '/admin/retreats/$id/edit'
     | '/f/$token/edit/member'
     | '/f/$token/edit/temple'
     | '/r/$token/member/new'
@@ -350,8 +470,13 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/login'
+    | '/admin/diem-danh'
     | '/admin/org-units'
+    | '/cn/$so'
+    | '/k/cua-toi'
+    | '/k/verify'
     | '/admin'
+    | '/k'
     | '/admin/members/$id'
     | '/admin/members/new'
     | '/admin/members/ni'
@@ -361,11 +486,17 @@ export interface FileRouteTypes {
     | '/admin/temples/$id'
     | '/admin/temples/new'
     | '/admin/temples/stats'
+    | '/k/register/$retreatId'
     | '/admin/retreats'
     | '/admin/temples'
     | '/f/$token'
     | '/r/$token'
+    | '/admin/retreats/$id/attendance'
+    | '/admin/retreats/$id/cards'
+    | '/admin/retreats/$id/finish'
     | '/admin/retreats/$id/registrations'
+    | '/admin/retreats/$id/summary'
+    | '/admin/retreats/$id/edit'
     | '/r/$token/member/new'
     | '/r/$token/register/$memberId'
     | '/admin/retreats/$id'
@@ -377,13 +508,19 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
+    | '/k'
     | '/login'
+    | '/admin/diem-danh'
     | '/admin/org-units'
     | '/admin/retreats'
     | '/admin/temples'
+    | '/cn/$so'
     | '/f/$token'
+    | '/k/cua-toi'
+    | '/k/verify'
     | '/r/$token'
     | '/admin/'
+    | '/k/'
     | '/admin/members/$id'
     | '/admin/members/new'
     | '/admin/members/ni'
@@ -394,11 +531,17 @@ export interface FileRouteTypes {
     | '/admin/temples/$id'
     | '/admin/temples/new'
     | '/admin/temples/stats'
+    | '/k/register/$retreatId'
     | '/admin/retreats/'
     | '/admin/temples/'
     | '/f/$token/'
     | '/r/$token/'
+    | '/admin/retreats/$id/attendance'
+    | '/admin/retreats/$id/cards'
+    | '/admin/retreats/$id/finish'
     | '/admin/retreats/$id/registrations'
+    | '/admin/retreats/$id/summary'
+    | '/admin/retreats/$id_/edit'
     | '/f/$token/edit/member'
     | '/f/$token/edit/temple'
     | '/r/$token/member/new'
@@ -413,7 +556,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
+  KRoute: typeof KRouteWithChildren
   LoginRoute: typeof LoginRoute
+  CnSoRoute: typeof CnSoRoute
   FTokenRoute: typeof FTokenRouteWithChildren
   RTokenRoute: typeof RTokenRouteWithChildren
 }
@@ -434,6 +579,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/k': {
+      id: '/k'
+      path: '/k'
+      fullPath: '/k'
+      preLoaderRoute: typeof KRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -446,6 +598,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/diem-danh': {
+      id: '/admin/diem-danh'
+      path: '/diem-danh'
+      fullPath: '/admin/diem-danh'
+      preLoaderRoute: typeof AdminDiemDanhRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/org-units': {
@@ -469,12 +628,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTemplesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/cn/$so': {
+      id: '/cn/$so'
+      path: '/cn/$so'
+      fullPath: '/cn/$so'
+      preLoaderRoute: typeof CnSoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/f/$token': {
       id: '/f/$token'
       path: '/f/$token'
       fullPath: '/f/$token'
       preLoaderRoute: typeof FTokenRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/k/': {
+      id: '/k/'
+      path: '/'
+      fullPath: '/k/'
+      preLoaderRoute: typeof KIndexRouteImport
+      parentRoute: typeof KRoute
+    }
+    '/k/cua-toi': {
+      id: '/k/cua-toi'
+      path: '/cua-toi'
+      fullPath: '/k/cua-toi'
+      preLoaderRoute: typeof KCuaToiRouteImport
+      parentRoute: typeof KRoute
+    }
+    '/k/verify': {
+      id: '/k/verify'
+      path: '/verify'
+      fullPath: '/k/verify'
+      preLoaderRoute: typeof KVerifyRouteImport
+      parentRoute: typeof KRoute
     }
     '/r/$token': {
       id: '/r/$token'
@@ -574,6 +761,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FTokenIndexRouteImport
       parentRoute: typeof FTokenRoute
     }
+    '/k/register/$retreatId': {
+      id: '/k/register/$retreatId'
+      path: '/register/$retreatId'
+      fullPath: '/k/register/$retreatId'
+      preLoaderRoute: typeof KRegisterRetreatIdRouteImport
+      parentRoute: typeof KRoute
+    }
     '/r/$token/': {
       id: '/r/$token/'
       path: '/'
@@ -588,12 +782,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRetreatsIdIndexRouteImport
       parentRoute: typeof AdminRetreatsIdRoute
     }
+    '/admin/retreats/$id/attendance': {
+      id: '/admin/retreats/$id/attendance'
+      path: '/attendance'
+      fullPath: '/admin/retreats/$id/attendance'
+      preLoaderRoute: typeof AdminRetreatsIdAttendanceRouteImport
+      parentRoute: typeof AdminRetreatsIdRoute
+    }
+    '/admin/retreats/$id/cards': {
+      id: '/admin/retreats/$id/cards'
+      path: '/cards'
+      fullPath: '/admin/retreats/$id/cards'
+      preLoaderRoute: typeof AdminRetreatsIdCardsRouteImport
+      parentRoute: typeof AdminRetreatsIdRoute
+    }
+    '/admin/retreats/$id/finish': {
+      id: '/admin/retreats/$id/finish'
+      path: '/finish'
+      fullPath: '/admin/retreats/$id/finish'
+      preLoaderRoute: typeof AdminRetreatsIdFinishRouteImport
+      parentRoute: typeof AdminRetreatsIdRoute
+    }
     '/admin/retreats/$id/registrations': {
       id: '/admin/retreats/$id/registrations'
       path: '/registrations'
       fullPath: '/admin/retreats/$id/registrations'
       preLoaderRoute: typeof AdminRetreatsIdRegistrationsRouteImport
       parentRoute: typeof AdminRetreatsIdRoute
+    }
+    '/admin/retreats/$id/summary': {
+      id: '/admin/retreats/$id/summary'
+      path: '/summary'
+      fullPath: '/admin/retreats/$id/summary'
+      preLoaderRoute: typeof AdminRetreatsIdSummaryRouteImport
+      parentRoute: typeof AdminRetreatsIdRoute
+    }
+    '/admin/retreats/$id_/edit': {
+      id: '/admin/retreats/$id_/edit'
+      path: '/$id/edit'
+      fullPath: '/admin/retreats/$id/edit'
+      preLoaderRoute: typeof AdminRetreatsIdEditRouteImport
+      parentRoute: typeof AdminRetreatsRoute
     }
     '/f/$token/edit/member': {
       id: '/f/$token/edit/member'
@@ -655,12 +884,20 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRetreatsIdRouteChildren {
+  AdminRetreatsIdAttendanceRoute: typeof AdminRetreatsIdAttendanceRoute
+  AdminRetreatsIdCardsRoute: typeof AdminRetreatsIdCardsRoute
+  AdminRetreatsIdFinishRoute: typeof AdminRetreatsIdFinishRoute
   AdminRetreatsIdRegistrationsRoute: typeof AdminRetreatsIdRegistrationsRoute
+  AdminRetreatsIdSummaryRoute: typeof AdminRetreatsIdSummaryRoute
   AdminRetreatsIdIndexRoute: typeof AdminRetreatsIdIndexRoute
 }
 
 const AdminRetreatsIdRouteChildren: AdminRetreatsIdRouteChildren = {
+  AdminRetreatsIdAttendanceRoute: AdminRetreatsIdAttendanceRoute,
+  AdminRetreatsIdCardsRoute: AdminRetreatsIdCardsRoute,
+  AdminRetreatsIdFinishRoute: AdminRetreatsIdFinishRoute,
   AdminRetreatsIdRegistrationsRoute: AdminRetreatsIdRegistrationsRoute,
+  AdminRetreatsIdSummaryRoute: AdminRetreatsIdSummaryRoute,
   AdminRetreatsIdIndexRoute: AdminRetreatsIdIndexRoute,
 }
 
@@ -672,12 +909,14 @@ interface AdminRetreatsRouteChildren {
   AdminRetreatsIdRoute: typeof AdminRetreatsIdRouteWithChildren
   AdminRetreatsNewRoute: typeof AdminRetreatsNewRoute
   AdminRetreatsIndexRoute: typeof AdminRetreatsIndexRoute
+  AdminRetreatsIdEditRoute: typeof AdminRetreatsIdEditRoute
 }
 
 const AdminRetreatsRouteChildren: AdminRetreatsRouteChildren = {
   AdminRetreatsIdRoute: AdminRetreatsIdRouteWithChildren,
   AdminRetreatsNewRoute: AdminRetreatsNewRoute,
   AdminRetreatsIndexRoute: AdminRetreatsIndexRoute,
+  AdminRetreatsIdEditRoute: AdminRetreatsIdEditRoute,
 }
 
 const AdminRetreatsRouteWithChildren = AdminRetreatsRoute._addFileChildren(
@@ -703,6 +942,7 @@ const AdminTemplesRouteWithChildren = AdminTemplesRoute._addFileChildren(
 )
 
 interface AdminRouteChildren {
+  AdminDiemDanhRoute: typeof AdminDiemDanhRoute
   AdminOrgUnitsRoute: typeof AdminOrgUnitsRoute
   AdminRetreatsRoute: typeof AdminRetreatsRouteWithChildren
   AdminTemplesRoute: typeof AdminTemplesRouteWithChildren
@@ -715,6 +955,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminDiemDanhRoute: AdminDiemDanhRoute,
   AdminOrgUnitsRoute: AdminOrgUnitsRoute,
   AdminRetreatsRoute: AdminRetreatsRouteWithChildren,
   AdminTemplesRoute: AdminTemplesRouteWithChildren,
@@ -727,6 +968,22 @@ const AdminRouteChildren: AdminRouteChildren = {
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
+interface KRouteChildren {
+  KCuaToiRoute: typeof KCuaToiRoute
+  KVerifyRoute: typeof KVerifyRoute
+  KIndexRoute: typeof KIndexRoute
+  KRegisterRetreatIdRoute: typeof KRegisterRetreatIdRoute
+}
+
+const KRouteChildren: KRouteChildren = {
+  KCuaToiRoute: KCuaToiRoute,
+  KVerifyRoute: KVerifyRoute,
+  KIndexRoute: KIndexRoute,
+  KRegisterRetreatIdRoute: KRegisterRetreatIdRoute,
+}
+
+const KRouteWithChildren = KRoute._addFileChildren(KRouteChildren)
 
 interface FTokenEditMemberRouteChildren {
   FTokenEditMemberMemberIdRoute: typeof FTokenEditMemberMemberIdRoute
@@ -787,7 +1044,9 @@ const RTokenRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
+  KRoute: KRouteWithChildren,
   LoginRoute: LoginRoute,
+  CnSoRoute: CnSoRoute,
   FTokenRoute: FTokenRouteWithChildren,
   RTokenRoute: RTokenRouteWithChildren,
 }

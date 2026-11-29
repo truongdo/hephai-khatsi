@@ -1,25 +1,34 @@
-import { Alert, Button, Center, Loader, Stack, Text, TextInput, Title } from '@mantine/core'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { isDomainError } from '#/domain/errors'
+import { Alert, Button, Center, Loader, Stack, Text, Title } from '@mantine/core'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { DomainError, isDomainError } from '#/domain/errors'
+import { PUBLIC_INVITE_ID } from '#/domain/invite'
+import { memberProfileReadyForRegistration } from '#/domain/memberProfileReady'
 import { getRetreatSelfRegistrationGate } from '#/domain/retreatRegistrationGate'
 import { retreatRegistrationId } from '#/domain/retreatRegistration'
 import type { Retreat } from '#/domain/retreat'
 import type { Member } from '#/domain/types'
 import { m } from '#/paraglide/messages'
+import { publicRetreatKeys } from '#/query/publicRetreatKeys'
 import { publicRegistrationQuery } from '#/query/registrationQueries'
-import { createRetreatRegistration } from '#/use-cases/createRetreatRegistration'
+import { registrationKeys } from '#/query/registrationKeys'
+import { clearMemberSession, getMemberSession } from '#/use-cases/memberSessionStorage'
+import { registerMyRetreat } from '#/use-cases/registerMyRetreat'
+import { MemberRegistrationSummary } from './MemberRegistrationSummary'
+import {
+  RetreatExtraAnswersFields,
+  type RetreatExtraAnswers,
+} from './RetreatExtraAnswersFields'
 import { RetreatRegistrationGateAlert } from './RetreatRegistrationGateAlert'
 import { RetreatRegistrationStatus } from './RetreatRegistrationStatus'
 
 export type RetreatRegistrationConfirmProps = {
   retreat: Retreat
   member: Member
-}
-
-function memberSummaryLabel(member: Member): string {
-  const parts = [member.phapDanh, member.theDanh].filter(Boolean)
-  return parts.length > 0 ? parts.join(' · ') : member.id
+  /** Called after a successful registration instead of showing the success alert. */
+  onRegistered?: () => void
+  /** The member session is missing or expired (it has been cleared). */
+  onSessionExpired?: () => void
 }
 
 function registrationErrorMessage(err: unknown): string {
@@ -43,33 +52,39 @@ function registrationErrorMessage(err: unknown): string {
 export function RetreatRegistrationConfirm({
   retreat,
   member,
+  onRegistered,
+  onSessionExpired,
 }: RetreatRegistrationConfirmProps) {
+  const queryClient = useQueryClient()
   const registrationId = retreatRegistrationId(retreat.id, member.id)
   const registrationQuery = useQuery(publicRegistrationQuery(registrationId))
 
-  const [extraAnswers, setExtraAnswers] = useState<Record<string, string>>({})
+  const [extraAnswers, setExtraAnswers] = useState<RetreatExtraAnswers>({})
   const [submitted, setSubmitted] = useState(false)
 
-  useEffect(() => {
-    const initial: Record<string, string> = {}
-    for (const field of retreat.extraFields) {
-      initial[field.key] = ''
-    }
-    setExtraAnswers(initial)
-  }, [retreat.extraFields])
-
   const registerMutation = useMutation({
-    mutationFn: () =>
-      createRetreatRegistration({
-        claims: null,
+    mutationFn: () => {
+      const session = getMemberSession()
+      if (!session) throw new DomainError('UNAUTHORIZED', 'Member session missing')
+      return registerMyRetreat({
+        sessionToken: session.sessionToken,
         retreatId: retreat.id,
-        memberId: member.id,
-        registeredVia: 'self',
-        registeredBy: null,
         extraAnswers,
-      }),
+      })
+    },
     onSuccess: () => {
-      setSubmitted(true)
+      void queryClient.invalidateQueries({
+        queryKey: registrationKeys.registration(registrationId),
+      })
+      void queryClient.invalidateQueries({ queryKey: publicRetreatKeys.all })
+      if (onRegistered) onRegistered()
+      else setSubmitted(true)
+    },
+    onError: (err) => {
+      if (isDomainError(err) && err.code === 'UNAUTHORIZED') {
+        clearMemberSession()
+        onSessionExpired?.()
+      }
     },
   })
 
@@ -89,13 +104,9 @@ export function RetreatRegistrationConfirm({
     )
   }
 
-  if (registrationQuery.data) {
-    return (
-      <RetreatRegistrationStatus
-        registration={registrationQuery.data}
-        member={member}
-      />
-    )
+  // A cancelled registration can be made again.
+  if (registrationQuery.data && registrationQuery.data.status !== 'cancelled' && !submitted) {
+    return <RetreatRegistrationStatus registration={registrationQuery.data} member={member} />
   }
 
   const gateCode = getRetreatSelfRegistrationGate(retreat)
@@ -112,46 +123,53 @@ export function RetreatRegistrationConfirm({
     )
   }
 
+  const profileReady = memberProfileReadyForRegistration(member)
+  const missingRequired = retreat.extraFields.some(
+    (field) => field.required && extraAnswers[field.key] === undefined,
+  )
+
   return (
     <Stack gap="lg">
-      <Title order={1}>{m.registration_confirm_title()}</Title>
+      <Title order={1}>{m.retreat_portal_register_title()}</Title>
+      <Text fw={600}>{retreat.name}</Text>
 
-      <Stack gap="xs">
-        <Text fw={600}>{m.registration_confirm_member_section()}</Text>
-        <Text>{memberSummaryLabel(member)}</Text>
-        <Text size="sm" c="dimmed">
-          {member.dienThoai}
-        </Text>
-      </Stack>
+      <MemberRegistrationSummary member={member} />
 
-      {retreat.extraFields.map((field) => (
-        <TextInput
-          key={field.key}
-          label={field.label}
-          required={field.required}
-          value={extraAnswers[field.key] ?? ''}
-          onChange={(event) => {
-            const value = event.currentTarget.value
-            setExtraAnswers((prev) => ({
-              ...prev,
-              [field.key]: value,
-            }))
-          }}
-        />
-      ))}
+      {profileReady ? (
+        <>
+          <RetreatExtraAnswersFields
+            fields={retreat.extraFields}
+            values={extraAnswers}
+            onChange={(key, value) =>
+              setExtraAnswers((prev) => {
+                const next = { ...prev }
+                if (value === undefined) delete next[key]
+                else next[key] = value
+                return next
+              })
+            }
+          />
 
-      {registerMutation.isError && (
-        <Alert color="red" role="alert">
-          {registrationErrorMessage(registerMutation.error)}
-        </Alert>
+          {registerMutation.isError ? (
+            <Alert color="red" role="alert">
+              {registrationErrorMessage(registerMutation.error)}
+            </Alert>
+          ) : null}
+
+          <Button
+            size="md"
+            loading={registerMutation.isPending}
+            disabled={missingRequired}
+            onClick={() => registerMutation.mutate()}
+          >
+            {m.retreat_portal_submit()}
+          </Button>
+        </>
+      ) : (
+        <Button component="a" size="md" href={`/f/${PUBLIC_INVITE_ID}/edit/member/${member.id}`}>
+          {m.retreat_portal_complete_profile()}
+        </Button>
       )}
-
-      <Button
-        loading={registerMutation.isPending}
-        onClick={() => registerMutation.mutate()}
-      >
-        {m.registration_submit()}
-      </Button>
     </Stack>
   )
 }

@@ -5,7 +5,6 @@ import type { Member, RecordStatus, SanghaType, Temple } from '#/domain/types'
 import { memberRepo } from '#/repositories/memberRepo'
 import { memberStatsRepo } from '#/repositories/memberStatsRepo'
 import { listOrgUnits } from '#/repositories/orgUnitRepo'
-import { retreatRegistrationRepo } from '#/repositories/retreatRegistrationRepo'
 import { retreatRepo } from '#/repositories/retreatRepo'
 import { templeRepo } from '#/repositories/templeRepo'
 import { templeStatsRepo } from '#/repositories/templeStatsRepo'
@@ -132,10 +131,20 @@ export function retreatQuery(id: string) {
   })
 }
 
-export function retreatRegistrationsQuery(retreatId: string) {
+export function retreatSessionsQuery(retreatId: string) {
   return queryOptions({
-    queryKey: adminKeys.retreatRegistrations(retreatId),
-    queryFn: () => retreatRegistrationRepo.listByRetreat({ retreatId }),
+    queryKey: adminKeys.retreatSessions(retreatId),
+    queryFn: () => retreatRepo.listSessions(retreatId),
+    staleTime: 60_000,
+    retry: 3,
+  })
+}
+
+export function retreatStaffQuery(retreatId: string) {
+  return queryOptions({
+    queryKey: adminKeys.retreatStaff(retreatId),
+    queryFn: () => retreatRepo.listStaff(retreatId),
+    staleTime: 60_000,
     retry: 3,
   })
 }

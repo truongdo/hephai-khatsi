@@ -5,7 +5,9 @@ import {
   auditLog,
   fillerInvite,
   fullMember,
+  cancelledRegistration,
   fullTemple,
+  heLapRetreat,
   minimalMember,
   minimalTemple,
   pendingSelfRegistration,
@@ -87,13 +89,39 @@ describe('rows round-trip through D1', () => {
       insert('retreats', retreatToRow(retreat)),
       insert('retreat_registrations', registrationToRow(pendingSelfRegistration)),
       insert('retreat_registrations', registrationToRow(rejectedProxyRegistration)),
+      insert('retreat_registrations', registrationToRow(cancelledRegistration)),
     ])
     expect(retreatFromRow(await selectById<RetreatRow>('retreats', retreat.id))).toEqual(retreat)
-    for (const registration of [pendingSelfRegistration, rejectedProxyRegistration]) {
+    for (const registration of [
+      pendingSelfRegistration,
+      rejectedProxyRegistration,
+      cancelledRegistration,
+    ]) {
       expect(
         registrationFromRow(await selectById<RegistrationRow>('retreat_registrations', registration.id)),
       ).toEqual(registration)
     }
+  })
+
+  it('a he_phai retreat with a NULL org unit', async () => {
+    await insert('retreats', retreatToRow(heLapRetreat)).run()
+    const row = await selectById<RetreatRow>('retreats', heLapRetreat.id)
+    expect(row).toMatchObject({
+      org_unit_id: null,
+      loai: 'boi_duong_toan_he_phai',
+      code: 'hp7c8d',
+      start_date: '2026-08-01',
+      end_date: '2026-08-07',
+      finalized_at: '2026-07-21T00:00:00.000Z',
+      finished_at: null,
+    })
+    expect(retreatFromRow(row)).toEqual(heLapRetreat)
+  })
+
+  it('members.tho_gioi_ty_kheo_year', async () => {
+    await env.DB.batch([insert('members', memberToRow(fullMember)), insert('members', memberToRow(minimalMember))])
+    expect((await selectById<MemberRow>('members', fullMember.id)).tho_gioi_ty_kheo_year).toBe(2001)
+    expect((await selectById<MemberRow>('members', minimalMember.id)).tho_gioi_ty_kheo_year).toBeNull()
   })
 
   it('audit logs with the same id under different parents', async () => {
@@ -126,9 +154,48 @@ describe('constraints', () => {
   it.each([
     ['members', { ...memberToRow(minimalMember), status: 'archived' }],
     ['invites', { ...inviteToRow(fillerInvite), kind: 'other' }],
-    ['retreat_registrations', { ...registrationToRow(pendingSelfRegistration), status: 'cancelled' }],
+    ['retreat_registrations', { ...registrationToRow(pendingSelfRegistration), status: 'nope' }],
+    ['retreat_registrations', { ...registrationToRow(pendingSelfRegistration), participation: 'nope' }],
+    ['retreats', { ...retreatToRow(retreat), status: 'nope' }],
   ])('rejects an unknown enum value in %s', async (table, row) => {
     await expect(insert(table, row).run()).rejects.toThrow(/CHECK/)
+  })
+
+  it('accepts a cancelled registration', async () => {
+    await insert('retreat_registrations', registrationToRow(cancelledRegistration)).run()
+    expect(
+      registrationFromRow(
+        await selectById<RegistrationRow>('retreat_registrations', cancelledRegistration.id),
+      ).status,
+    ).toBe('cancelled')
+  })
+
+  it('ties retreats.org_unit_id to the retreat type', async () => {
+    await expect(
+      insert('retreats', { ...retreatToRow(heLapRetreat), org_unit_id: 'gd-i' }).run(),
+    ).rejects.toThrow(/CHECK/)
+    await expect(
+      insert('retreats', { ...retreatToRow(retreat), org_unit_id: null }).run(),
+    ).rejects.toThrow(/CHECK/)
+  })
+
+  it('rejects a second retreat with the same code', async () => {
+    await insert('retreats', retreatToRow(retreat)).run()
+    await expect(
+      insert('retreats', retreatToRow({ ...retreat, id: 'retreat-2' })).run(),
+    ).rejects.toThrow(/UNIQUE/)
+  })
+
+  it('rejects a second registration with the same QR token but allows many without', async () => {
+    const withQr = { ...cancelledRegistration, status: 'approved' as const, qrToken: 'qr-1' }
+    await insert('retreat_registrations', registrationToRow(withQr)).run()
+    await expect(
+      insert('retreat_registrations', registrationToRow({ ...withQr, id: 'other-reg' })).run(),
+    ).rejects.toThrow(/UNIQUE/)
+    await env.DB.batch([
+      insert('retreat_registrations', registrationToRow(pendingSelfRegistration)),
+      insert('retreat_registrations', registrationToRow(rejectedProxyRegistration)),
+    ])
   })
 
   it('removes manager phone rows with their temple', async () => {
@@ -139,5 +206,67 @@ describe('constraints', () => {
     await env.DB.prepare('DELETE FROM temples WHERE id = ?').bind(fullTemple.id).run()
     const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM temple_manager_phones').first<number>('n')
     expect(count).toBe(0)
+  })
+})
+
+describe('retreat lifecycle schema', () => {
+  it.each([
+    'retreat_org_lists',
+    'retreat_sessions',
+    'retreat_staff',
+    'retreat_attendance',
+    'retreat_actions',
+    'retreat_certificates',
+    'member_retreat_history',
+    'member_sessions',
+    'verification_attempts',
+  ])('has the %s table', async (table) => {
+    const { results } = await env.DB.prepare(`SELECT * FROM ${table}`).all()
+    expect(results).toEqual([])
+  })
+
+  it.each([
+    ['retreats', ['retreats_list_filters', 'retreats_updated', 'retreats_org_updated', 'retreats_status_updated', 'retreats_start']],
+    ['retreat_registrations', ['retreat_registrations_list', 'retreat_registrations_org_status', 'retreat_registrations_qr']],
+    ['retreat_sessions', ['retreat_sessions_retreat']],
+    ['retreat_staff', ['retreat_staff_email']],
+    ['retreat_attendance', ['retreat_attendance_member']],
+    ['retreat_actions', ['retreat_actions_retreat']],
+    ['retreat_certificates', ['retreat_certificates_retreat']],
+    ['member_retreat_history', ['member_retreat_history_member']],
+  ])('indexes %s', async (table, names) => {
+    const { results } = await env.DB.prepare(`PRAGMA index_list(${table})`).all<{ name: string }>()
+    expect(results.map((index) => index.name)).toEqual(expect.arrayContaining(names))
+  })
+
+  it('lists retreats through retreats_list_filters', async () => {
+    const { results } = await env.DB.prepare(
+      `EXPLAIN QUERY PLAN SELECT id FROM retreats
+       WHERE type = ? AND org_unit_id = ? AND loai = ? AND status = ?
+       ORDER BY start_date DESC, id`,
+    )
+      .bind('giao_doan', 'gd-i', 'khac', 'open')
+      .all<{ detail: string }>()
+    const plan = results.map((step) => step.detail).join('\n')
+    expect(plan).toContain('retreats_list_filters')
+    expect(plan).not.toMatch(/SCAN retreats/)
+  })
+
+  it('keeps one attendance row per session and registration', async () => {
+    const attendance = {
+      id: 'att-1',
+      retreat_id: 'retreat-1',
+      session_id: 'session-1',
+      registration_id: 'reg-1',
+      present: 1,
+      method: 'qr',
+      recorded_by: 'staff@example.com',
+      recorded_at: '2026-08-01T01:00:00.000Z',
+    }
+    await insert('retreat_attendance', attendance).run()
+    await expect(insert('retreat_attendance', { ...attendance, id: 'att-2' }).run()).rejects.toThrow(/UNIQUE/)
+    await expect(
+      insert('retreat_attendance', { ...attendance, id: 'att-3', session_id: 'session-2', method: 'nope' }).run(),
+    ).rejects.toThrow(/CHECK/)
   })
 })

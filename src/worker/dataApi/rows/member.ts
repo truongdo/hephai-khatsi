@@ -24,6 +24,8 @@ export type MemberRow = {
   giao_pham_he_phai_rank: string | null
   giao_pham_he_phai_rank_order: number | null
   org_unit_name: string | null
+  /** Derived: year of thọ giới Tỳ-kheo / Tỳ-kheo-ni (attendee sort). */
+  tho_gioi_ty_kheo_year: number | null
   tinh_trang: MemberTinhTrang | null
   directory_role: NonNullable<Member['directoryRole']> | null
   directory_auth_uid: string | null
@@ -48,6 +50,7 @@ type MemberColumnFields =
   | 'sapXepHaLap'
   | 'giaoPhamHePhaiRankOrder'
   | 'orgUnitName'
+  | 'thoGioiTyKheoYear'
   | 'tinhTrang'
   | 'directoryRole'
   | 'directoryAuthUid'
@@ -87,6 +90,7 @@ export function memberToRow(member: Member): MemberRow {
     sapXepHaLap,
     giaoPhamHePhaiRankOrder,
     orgUnitName,
+    thoGioiTyKheoYear,
     tinhTrang,
     directoryRole,
     directoryAuthUid,
@@ -112,6 +116,7 @@ export function memberToRow(member: Member): MemberRow {
     giao_pham_he_phai_rank: toColumn(data.giaoPhamHePhai?.rank),
     giao_pham_he_phai_rank_order: toColumn(giaoPhamHePhaiRankOrder),
     org_unit_name: toColumn(orgUnitName),
+    tho_gioi_ty_kheo_year: toColumn(thoGioiTyKheoYear),
     tinh_trang: toColumn(tinhTrang),
     directory_role: toColumn(directoryRole),
     directory_auth_uid: toColumn(directoryAuthUid),
@@ -150,6 +155,7 @@ export function memberFromRow(row: MemberRow): Member {
       sapXepHaLap: row.sap_xep_ha_lap,
       giaoPhamHePhaiRankOrder: row.giao_pham_he_phai_rank_order,
       orgUnitName: row.org_unit_name,
+      thoGioiTyKheoYear: row.tho_gioi_ty_kheo_year,
       tinhTrang: row.tinh_trang,
       directoryRole: row.directory_role,
       directoryAuthUid: row.directory_auth_uid,

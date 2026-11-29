@@ -7,43 +7,67 @@ import { m } from '#/paraglide/messages'
 import { theme } from '../../theme'
 import { RetreatsListPage } from './RetreatsListPage'
 import type { AdminClaimState } from '#/auth/useAdminClaim'
+import { DEFAULT_RETREAT_CERTIFICATE, DEFAULT_RETREAT_DOI_TUONG } from '#/domain/retreat'
+import type { RetreatAdminListItem } from '#/repositories/adminListTypes'
 
-const draftRetreat = {
+const draftRetreat: RetreatAdminListItem = {
+  registrationCount: 0,
   id: 'r1',
-  type: 'giao_doan' as const,
+  type: 'giao_doan',
   orgUnitId: 'gd-i',
   name: 'Khóa tu mùa hè',
   diaDiem: 'Chùa A',
   noiDung: 'Nội dung',
-  doiTuongThamDu: 'Tăng ni',
+  loai: 'song_chung_tu_hoc',
+  code: 'abc123',
+  doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: 'Tăng ni' },
+  participatingOrgUnitIds: 'all',
+  certificate: { ...DEFAULT_RETREAT_CERTIFICATE },
+  finalizedAt: null,
+  finishedAt: null,
   thoiGianBatDau: '2026-08-01T08:00:00.000Z',
   thoiGianKetThuc: '2026-08-10T18:00:00.000Z',
   dangKyMoTu: '2026-07-01T00:00:00.000Z',
   dangKyDongLuc: '2026-07-31T23:59:00.000Z',
   extraFields: [],
-  quyenDangKy: 'both' as const,
-  status: 'draft' as const,
+  quyenDangKy: 'both',
+  status: 'draft',
   createdBy: 'admin-uid',
   createdAt: '2026-07-19T10:00:00.000Z',
   updatedAt: '2026-07-19T10:00:00.000Z',
 }
 
-const openRetreat = {
+const openRetreat: RetreatAdminListItem = {
   ...draftRetreat,
   id: 'r2',
   name: 'Khóa tu thu',
-  status: 'open' as const,
+  status: 'open',
+  registrationCount: 12,
+}
+
+const hePhaiRetreat: RetreatAdminListItem = {
+  ...draftRetreat,
+  id: 'r3',
+  type: 'he_phai',
+  orgUnitId: null,
+  name: 'Khóa tu Hệ phái',
+  loai: 'truyen_thong',
+  status: 'closed',
+  registrationCount: 412,
+  myOrgRegistrationCount: 58,
 }
 
 let retreatItems = [draftRetreat, openRetreat]
 
 const deleteRetreatMock = vi.fn()
 
-const retreatsQueryMock = vi.fn((_filters?: unknown) => ({
-  queryKey: ['admin', 'retreats', { orgUnitId: 'gd-i' } as { orgUnitId?: string }],
+const listQueryFor = (filters: unknown) => ({
+  queryKey: ['admin', 'retreats', filters as object],
   queryFn: async () => ({ items: retreatItems, nextCursor: null }),
   staleTime: 0,
-}))
+})
+
+const retreatsQueryMock = vi.fn((filters?: unknown) => listQueryFor(filters))
 
 const useAdminClaimMock = vi.fn<() => AdminClaimState>(() => ({
   status: 'admin' as const,
@@ -144,6 +168,8 @@ beforeEach(() => {
     orgUnitId: 'gd-i',
   })
   retreatItems = [draftRetreat, openRetreat]
+  retreatsQueryMock.mockReset()
+  retreatsQueryMock.mockImplementation(listQueryFor)
   deleteRetreatMock.mockReset()
   deleteRetreatMock.mockResolvedValue(undefined)
 })
@@ -172,7 +198,7 @@ describe('RetreatsListPage', () => {
     expect(createLink.getAttribute('href')).toBe('/admin/retreats/new')
     expect(await screen.findByText('Khóa tu mùa hè')).toBeTruthy()
     const detailLink = screen.getByRole('link', { name: 'Khóa tu mùa hè' })
-    expect(detailLink.getAttribute('href')).toBe('/admin/retreats/r1')
+    expect(detailLink.getAttribute('href')).toBe('/admin/retreats/r1/registrations')
   })
 
   it('shows schedule columns as GMT+7 dates without time', async () => {
@@ -229,6 +255,73 @@ describe('RetreatsListPage', () => {
     })
   })
 
+  it('shows level, loại and registration counts per row', async () => {
+    retreatItems = [draftRetreat, hePhaiRetreat]
+    renderList()
+    await screen.findByText('Khóa tu Hệ phái')
+    const hePhaiRow = screen.getByRole('row', { name: /Khóa tu Hệ phái/ })
+    expect(within(hePhaiRow).getByText(m.retreat_form_type_he_phai())).toBeTruthy()
+    expect(within(hePhaiRow).getByText(m.retreat_form_loai_truyen_thong())).toBeTruthy()
+    expect(within(hePhaiRow).getByText('412')).toBeTruthy()
+    expect(
+      within(hePhaiRow).getByText(m.retreat_form_list_my_org_count({ count: 58 })),
+    ).toBeTruthy()
+    const ownRow = screen.getByRole('row', { name: /Khóa tu mùa hè/ })
+    expect(within(ownRow).getByText(m.retreat_form_loai_song_chung_tu_hoc())).toBeTruthy()
+    expect(within(ownRow).queryByText(/GĐ:/)).toBeNull()
+  })
+
+  it('shows type, loại and status filters but no org unit filter to a giáo đoàn secretary', async () => {
+    renderList()
+    await screen.findByText('Khóa tu mùa hè')
+    for (const name of [
+      m.retreat_form_type_label(),
+      m.retreat_form_loai_label(),
+      m.admin_retreats_filter_status(),
+    ]) {
+      expect(screen.getByRole('combobox', { name })).toBeTruthy()
+    }
+    expect(
+      screen.queryByRole('combobox', { name: m.admin_retreats_filter_org_unit() }),
+    ).toBeNull()
+  })
+
+  it('lists hệ phái retreats without an org unit when a giáo đoàn secretary filters by that level', async () => {
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByText('Khóa tu mùa hè')
+    await user.click(screen.getByRole('combobox', { name: m.retreat_form_type_label() }))
+    await user.click(
+      await screen.findByRole('option', {
+        name: m.retreat_form_type_he_phai(),
+        hidden: true,
+      }),
+    )
+    await vi.waitFor(() =>
+      expect(retreatsQueryMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type: 'he_phai', orgUnitId: undefined }),
+      ),
+    )
+  })
+
+  it('passes the loại filter to the list query', async () => {
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByText('Khóa tu mùa hè')
+    await user.click(screen.getByRole('combobox', { name: m.retreat_form_loai_label() }))
+    await user.click(
+      await screen.findByRole('option', {
+        name: m.retreat_form_loai_chuyen_de(),
+        hidden: true,
+      }),
+    )
+    await vi.waitFor(() =>
+      expect(retreatsQueryMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ loai: 'chuyen_de', orgUnitId: 'gd-i' }),
+      ),
+    )
+  })
+
   describe('he_phai_secretary', () => {
     beforeEach(() => {
       useAdminClaimMock.mockReturnValue({
@@ -237,21 +330,46 @@ describe('RetreatsListPage', () => {
         role: 'he_phai_secretary',
         orgUnitId: null,
       })
-      retreatsQueryMock.mockImplementation(() => ({
-        queryKey: ['admin', 'retreats', {}],
-        queryFn: async () => ({ items: retreatItems, nextCursor: null }),
-        staleTime: 0,
-      }))
     })
 
-    it('shows org unit filter select', async () => {
+    it('shows type and org unit filters', async () => {
       renderList()
       await screen.findByText('Khóa tu mùa hè')
       expect(
-        screen.getByRole('combobox', {
-          name: m.admin_retreats_filter_org_unit(),
-        }),
+        screen.getByRole('combobox', { name: m.retreat_form_type_label() }),
       ).toBeTruthy()
+      expect(
+        screen.getByRole('combobox', { name: m.admin_retreats_filter_org_unit() }),
+      ).toBeTruthy()
+    })
+
+    it('does not scope the query to an org unit by default', async () => {
+      renderList()
+      await screen.findByText('Khóa tu mùa hè')
+      expect(retreatsQueryMock).toHaveBeenCalledWith(
+        expect.objectContaining({ orgUnitId: undefined, type: undefined }),
+      )
+    })
+
+    it('passes the type filter and disables the org unit filter for hệ phái retreats', async () => {
+      const user = userEvent.setup()
+      renderList()
+      await screen.findByText('Khóa tu mùa hè')
+      await user.click(screen.getByRole('combobox', { name: m.retreat_form_type_label() }))
+      await user.click(
+        await screen.findByRole('option', {
+          name: m.retreat_form_type_he_phai(),
+          hidden: true,
+        }),
+      )
+      await vi.waitFor(() =>
+        expect(retreatsQueryMock).toHaveBeenLastCalledWith(
+          expect.objectContaining({ type: 'he_phai' }),
+        ),
+      )
+      expect(
+        screen.getByRole('combobox', { name: m.admin_retreats_filter_org_unit() }),
+      ).toBeDisabled()
     })
   })
 })

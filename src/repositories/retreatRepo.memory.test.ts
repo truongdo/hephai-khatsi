@@ -1,30 +1,50 @@
 import { describe, expect, it } from 'vitest'
 import { DomainError } from '#/domain/errors'
-import type { Retreat, RetreatStatus, RetreatWritableFields } from '#/domain/retreat'
-import type { AdminListPage, ListRetreatsAdminInput } from '#/repositories/adminListTypes'
-import type { CreateRetreatInput, RetreatStore } from './retreatRepo'
+import {
+  DEFAULT_RETREAT_CERTIFICATE,
+  DEFAULT_RETREAT_DOI_TUONG,
+  type Retreat,
+  type RetreatStatus,
+  type RetreatWritableFields,
+} from '#/domain/retreat'
+import type { RetreatSession } from '#/domain/retreatSession'
+import type {
+  AdminListPage,
+  ListRetreatsAdminInput,
+  RetreatAdminListItem,
+} from '#/repositories/adminListTypes'
+import type {
+  CreateRetreatInput,
+  RetreatStaffMember,
+  RetreatStore,
+} from './retreatRepo'
 
 const validFields = (): RetreatWritableFields => ({
   name: 'Khóa tu hè',
   diaDiem: 'TX Trung Tâm',
   noiDung: 'Thiền',
-  doiTuongThamDu: 'Tăng ni',
+  loai: 'khac' as const,
+  doiTuong: { ...DEFAULT_RETREAT_DOI_TUONG, ghiChu: 'Tăng ni' },
   thoiGianBatDau: '2026-08-01T00:00:00.000Z',
   thoiGianKetThuc: '2026-08-07T00:00:00.000Z',
   dangKyMoTu: '2026-07-01T00:00:00.000Z',
   dangKyDongLuc: '2026-07-20T00:00:00.000Z',
-  extraFields: [{ key: 'phong', label: 'Phòng', required: false }],
+  extraFields: [{ key: 'phong', label: 'Phòng', kind: 'short_text' as const, required: false }],
   quyenDangKy: 'both',
+  participatingOrgUnitIds: 'all' as const,
+  certificate: { ...DEFAULT_RETREAT_CERTIFICATE },
 })
 
 function listInMemory(
   retreats: Iterable<Retreat>,
   input: ListRetreatsAdminInput,
-): AdminListPage<Retreat> {
+): AdminListPage<RetreatAdminListItem> {
   const limit = input.limit ?? 25
   let items = [...retreats].filter(
     (retreat) =>
       (!input.orgUnitId || retreat.orgUnitId === input.orgUnitId) &&
+      (!input.type || retreat.type === input.type) &&
+      (!input.loai || retreat.loai === input.loai) &&
       (!input.status || retreat.status === input.status),
   )
   items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -36,13 +56,18 @@ function listInMemory(
     }
   }
 
-  const page = items.slice(0, limit)
+  const page = items.slice(0, limit).map((retreat) => ({
+    ...retreat,
+    registrationCount: 0,
+  }))
   const nextCursor = items.length > limit ? page[page.length - 1]!.id : null
   return { items: page, nextCursor }
 }
 
 function createMemoryRetreatStore(): RetreatStore & { retreats: Map<string, Retreat> } {
   const retreats = new Map<string, Retreat>()
+  const sessions = new Map<string, RetreatSession[]>()
+  const staff = new Map<string, RetreatStaffMember[]>()
   let counter = 0
 
   return {
@@ -50,11 +75,15 @@ function createMemoryRetreatStore(): RetreatStore & { retreats: Map<string, Retr
     async create(input: CreateRetreatInput) {
       counter += 1
       const now = `2026-07-19T0${counter}:00:00.000Z`
+      const type = input.type
       const retreat: Retreat = {
         id: `retreat-${counter}`,
-        type: 'giao_doan',
-        orgUnitId: input.orgUnitId,
+        type,
+        orgUnitId: type === 'he_phai' ? null : (input.orgUnitId ?? null),
+        code: `code-${counter}`,
         status: 'draft',
+        finalizedAt: null,
+        finishedAt: null,
         createdBy: input.createdBy,
         createdAt: now,
         updatedAt: now,
@@ -106,6 +135,35 @@ function createMemoryRetreatStore(): RetreatStore & { retreats: Map<string, Retr
     async delete(id: string) {
       retreats.delete(id)
     },
+    async listSessions(retreatId) {
+      return sessions.get(retreatId) ?? []
+    },
+    async saveSessions({ retreatId, sessions: next }) {
+      const stored = next.map((session) => ({ ...session, retreatId }))
+      sessions.set(retreatId, stored)
+      return stored
+    },
+    async listStaff(retreatId) {
+      return staff.get(retreatId) ?? []
+    },
+    async addStaff(retreatId, email) {
+      const member: RetreatStaffMember = {
+        email: email.toLowerCase(),
+        addedBy: 'test',
+        addedAt: '2026-07-19T12:00:00.000Z',
+      }
+      const list = staff.get(retreatId) ?? []
+      staff.set(retreatId, [...list.filter((s) => s.email !== member.email), member])
+      return member
+    },
+    async removeStaff(retreatId, email) {
+      const normalized = email.toLowerCase()
+      staff.set(
+        retreatId,
+        (staff.get(retreatId) ?? []).filter((s) => s.email !== normalized),
+      )
+      return { ok: true }
+    },
   }
 }
 
@@ -114,6 +172,7 @@ describe('RetreatStore memory contract', () => {
     const store = createMemoryRetreatStore()
 
     const created = await store.create({
+      type: 'giao_doan',
       orgUnitId: 'gd-i',
       createdBy: 'admin-1',
       fields: validFields(),
@@ -138,6 +197,7 @@ describe('RetreatStore memory contract', () => {
     expect(opened.status).toBe('open')
 
     await store.create({
+      type: 'giao_doan',
       orgUnitId: 'gd-ii',
       createdBy: 'admin-2',
       fields: validFields(),
@@ -151,6 +211,7 @@ describe('RetreatStore memory contract', () => {
     const closedPage = await store.list({ orgUnitId: 'gd-i', status: 'closed', limit: 25 })
     expect(closedPage.items).toHaveLength(1)
     expect(closedPage.items[0]!.id).toBe(created.id)
+    expect(closedPage.items[0]!.registrationCount).toBe(0)
 
     await store.delete(created.id)
     expect(await store.getById(created.id)).toBeNull()
@@ -159,11 +220,13 @@ describe('RetreatStore memory contract', () => {
   it('paginates list by updatedAt desc with cursor', async () => {
     const store = createMemoryRetreatStore()
     const r1 = await store.create({
+      type: 'giao_doan',
       orgUnitId: 'gd-i',
       createdBy: 'admin-1',
       fields: validFields(),
     })
     const r2 = await store.create({
+      type: 'giao_doan',
       orgUnitId: 'gd-i',
       createdBy: 'admin-1',
       fields: validFields(),

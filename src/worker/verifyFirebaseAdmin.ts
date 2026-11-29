@@ -67,15 +67,20 @@ export async function verifyFirebaseAdminToken(
 
 /**
  * Any signed-in Firebase user, with the staff claims `parseAuthClaims` reads
- * (`claims` null for a user without a role). Null when the token is invalid.
+ * (`claims` null for a user without a role) and the lowercased `email`. Null
+ * when the token is invalid.
  */
 export async function verifyFirebaseUser(
   idToken: string,
   projectId: string,
-): Promise<{ uid: string; claims: AuthClaims | null } | null> {
+): Promise<{ uid: string; email: string | null; claims: AuthClaims | null } | null> {
   const payload = await verifyAdminPayload(idToken, projectId)
   if (!payload) return null
-  return { uid: payload.sub as string, claims: parseAuthClaims(payload) }
+  return {
+    uid: payload.sub as string,
+    email: typeof payload.email === 'string' ? payload.email.toLowerCase() : null,
+    claims: parseAuthClaims(payload),
+  }
 }
 
 export async function verifyHePhaiAdminToken(
