@@ -31,6 +31,15 @@ export function templeFilePaths(temple: Pick<Temple, 'photoPath'>): string[] {
 
 export const memberFolder = (memberId: string): string => `members/${memberId}/`
 export const templeFolder = (templeId: string): string => `temples/${templeId}/`
+export const retreatFolder = (retreatId: string): string => `retreats/${retreatId}/`
+
+/** The R2 images (signature, seal) a retreat's certificate settings reference. */
+export function retreatCertificateFilePaths(cert: {
+  signatureImagePath: string | null
+  sealImagePath: string | null
+}): string[] {
+  return [cert.signatureImagePath, cert.sealImagePath].filter((path): path is string => Boolean(path))
+}
 
 /**
  * Paths `before` references and `after` no longer does, inside the record's
@@ -107,12 +116,16 @@ export function moveMemberFiles<M extends Pick<Member, 'photoPath' | 'documents'
 // response cannot hit the new one (and caches never serve the old image).
 // Keys without a version are older uploads.
 
+export type RetreatAssetKind = 'signature' | 'seal'
+
 export type UploadExtension = 'jpg' | 'png' | 'pdf'
 
 export const memberPhotoKey = (memberId: string, version: string): string =>
   `${memberFolder(memberId)}photo-${version}.jpg`
 export const templePhotoKey = (templeId: string, version: string): string =>
   `${templeFolder(templeId)}photo-${version}.jpg`
+export const retreatAssetKey = (retreatId: string, asset: RetreatAssetKind, version: string): string =>
+  `${retreatFolder(retreatId)}${asset}-${version}.jpg`
 export const memberDocumentKey = (
   memberId: string,
   typeId: DocumentTypeId,
@@ -176,5 +189,23 @@ export function foreignTempleFiles(
 ): string[] {
   return addedFiles(before ? templeFilePaths(before) : [], templeFilePaths(after)).filter(
     (path) => !isUploadKey(path, `${templeFolder(ownerId)}photo`, ['jpg']),
+  )
+}
+
+/** Whether `path` is a key `POST /api/photos/retreat-asset` writes for this retreat. */
+export function isRetreatAssetKey(retreatId: string, path: string): boolean {
+  return (['signature', 'seal'] as const).some((asset) =>
+    isUploadKey(path, `${retreatFolder(retreatId)}${asset}`, ['jpg']),
+  )
+}
+
+/** As `foreignTempleFiles`, for a retreat's certificate signature / seal. */
+export function foreignRetreatFiles(
+  before: { signatureImagePath: string | null; sealImagePath: string | null } | null,
+  after: { signatureImagePath: string | null; sealImagePath: string | null },
+  ownerId: string,
+): string[] {
+  return addedFiles(before ? retreatCertificateFilePaths(before) : [], retreatCertificateFilePaths(after)).filter(
+    (path) => !isRetreatAssetKey(ownerId, path),
   )
 }

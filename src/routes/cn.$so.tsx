@@ -1,15 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Stack, Title } from '@mantine/core'
-import { m } from '#/paraglide/messages'
+import { CertificateLookupPage } from '#/components/certificateLookup/CertificateLookupPage'
+import { FillerPageFrame } from '#/components/filler/FillerPageFrame'
 
 export const Route = createFileRoute('/cn/$so')({
-  component: CnPlaceholder,
+  component: CertificateLookupRoute,
 })
 
-function CnPlaceholder() {
+function CertificateLookupRoute() {
+  const { so } = Route.useParams()
   return (
-    <Stack maw={480} mx="auto" p="xl" gap="sm">
-      <Title order={3}>{m.retreat_placeholder_coming_soon()}</Title>
-    </Stack>
+    <FillerPageFrame>
+      <CertificateLookupPage number={so} />
+    </FillerPageFrame>
   )
 }

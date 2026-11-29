@@ -1,5 +1,6 @@
 import { Alert, Badge, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { formatDateRange, formatGmt7Date } from '#/components/admin/retreat/retreatLabels'
+import { CertificateDownload } from '#/components/registration/myRetreats/CertificateDownload'
 import { ElectronicCard } from '#/components/registration/myRetreats/ElectronicCard'
 import type { MemberRegistrationDisplayStatus } from '#/domain/memberRegistrationDisplay'
 import { m } from '#/paraglide/messages'
@@ -82,8 +83,7 @@ function MyRetreatCard({
           </Button>
         ) : null}
         {sessionToken ? <ElectronicCard item={item} /> : null}
-        {/* Filled by a later phase: certificate download (phase 10). */}
-        <Stack gap={0} data-slot="certificate" />
+        {sessionToken ? <CertificateDownload item={item} sessionToken={sessionToken} /> : null}
       </Stack>
     </Card>
   )

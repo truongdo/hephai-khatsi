@@ -1,5 +1,6 @@
 import { canAccessOrgUnit } from '#/domain/authClaims'
-import { memberPhotoKey, templePhotoKey } from '#/domain/recordFiles'
+import { canManageRetreat } from '#/domain/authz/retreats'
+import { memberPhotoKey, retreatAssetKey, templePhotoKey, type RetreatAssetKind } from '#/domain/recordFiles'
 import { PHOTO_CONTENT_TYPES, PHOTO_MAX_BYTES } from '#/domain/uploadContent'
 import type { Env } from './env'
 import { fillerInviteOk } from './fillerMediaAuth'
@@ -64,6 +65,39 @@ async function handleMemberUpload(request: Request, env: Env): Promise<Response>
   return Response.json({ photoPath })
 }
 
+const RETREAT_ASSETS: readonly RetreatAssetKind[] = ['signature', 'seal']
+
+function isRetreatAsset(value: string | undefined): value is RetreatAssetKind {
+  return RETREAT_ASSETS.some((asset) => asset === value)
+}
+
+/** Signature / seal image of a retreat's certificate: staff who manage the retreat only. */
+async function handleRetreatAssetUpload(request: Request, env: Env): Promise<Response> {
+  const upload = await readUpload(request, { maxBytes: PHOTO_MAX_BYTES, contentTypes: PHOTO_CONTENT_TYPES })
+  if (upload instanceof Response) return upload
+  const retreatId = upload.field('retreatId')
+  const asset = upload.field('asset')
+  if (!retreatId || !isRetreatAsset(asset)) return jsonError('Missing required fields', 400)
+
+  const token = bearerToken(request)
+  if (!token) return jsonError('Unauthorized', 401)
+  const admin = await verifyFirebaseAdminToken(token, env.FIREBASE_PROJECT_ID)
+  if (!admin) return jsonError('Unauthorized', 401)
+
+  const retreat = await recordSource(env).getRetreat(retreatId)
+  if (!retreat) return jsonError('Retreat not found', 404)
+  const caller = {
+    uid: admin.uid,
+    email: null,
+    claims: { role: admin.role, orgUnitId: admin.orgUnitId },
+  }
+  if (!canManageRetreat(caller, retreat)) return jsonError('Forbidden', 403)
+
+  const photoPath = retreatAssetKey(retreatId, asset, uploadVersion())
+  await putPhoto(env, photoPath, upload)
+  return Response.json({ photoPath })
+}
+
 async function handleTempleUpload(request: Request, env: Env): Promise<Response> {
   const upload = await readUpload(request, { maxBytes: PHOTO_MAX_BYTES, contentTypes: PHOTO_CONTENT_TYPES })
   if (upload instanceof Response) return upload
@@ -89,6 +123,10 @@ export async function handlePhotosApi(request: Request, env: Env): Promise<Respo
 
   if (pathname === '/api/photos/temple' && request.method === 'POST') {
     return handleTempleUpload(request, env)
+  }
+
+  if (pathname === '/api/photos/retreat-asset' && request.method === 'POST') {
+    return handleRetreatAssetUpload(request, env)
   }
 
   return new Response('Not found', { status: 404 })

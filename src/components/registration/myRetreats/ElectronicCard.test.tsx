@@ -49,6 +49,7 @@ function item(overrides: Partial<MyRetreatListItem['registration']> = {}): MyRet
       status: 'finalized',
     },
     displayStatus: 'official',
+    certificateNumber: null,
   }
 }
 
