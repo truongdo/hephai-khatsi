@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Loader, Stack, Tooltip } from '@mantine/core'
+import { Alert, Button, Group, Loader, Stack } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { QueryErrorAlert } from '#/components/admin/QueryErrorAlert'
@@ -10,6 +10,7 @@ import { adminKeys } from '#/query/adminKeys'
 import { retreatAttendanceKeys } from '#/query/retreatAttendanceKeys'
 import { finishSummaryQuery } from '#/query/retreatFinishQueries'
 import { retreatRegistrationKeys } from '#/query/retreatRegistrationKeys'
+import { downloadRetreatCertificates } from '#/use-cases/downloadRetreatCertificates'
 import { exportRetreatReport } from '#/use-cases/exportRetreatReport'
 import { finishRetreat } from '#/use-cases/finishRetreat'
 import { FinishConfirmModal } from './FinishConfirmModal'
@@ -50,6 +51,11 @@ export function RetreatFinishBody({ retreat, claims }: RetreatFinishBodyProps) {
     },
   })
 
+  const downloadCertificates = useMutation({
+    mutationFn: () =>
+      downloadRetreatCertificates({ retreatId: retreat.id, retreatCode: retreat.code }),
+  })
+
   if (retreat.status !== 'finalized' && !finished) {
     return <Alert color="gray">{m.retreat_finish_not_finalized()}</Alert>
   }
@@ -85,17 +91,22 @@ export function RetreatFinishBody({ retreat, claims }: RetreatFinishBodyProps) {
     <Stack gap="md">
       <Alert color="gray">{m.retreat_finish_done_readonly()}</Alert>
       <Group justify="flex-end">
-        <Tooltip label={m.retreat_finish_download_certs_soon()}>
-          <span>
-            <Button disabled>{m.retreat_finish_download_certs()}</Button>
-          </span>
-        </Tooltip>
+        <Button
+          loading={downloadCertificates.isPending}
+          disabled={summary.data.certificateCount === 0}
+          onClick={() => downloadCertificates.mutate()}
+        >
+          {m.retreat_finish_download_certs()}
+        </Button>
         <Button loading={exportReport.isPending} onClick={() => exportReport.mutate()}>
           {m.retreat_finish_export()}
         </Button>
       </Group>
       {exportReport.isError ? (
         <Alert color="red">{m.retreat_finish_error_export()}</Alert>
+      ) : null}
+      {downloadCertificates.isError ? (
+        <Alert color="red">{m.retreat_certificate_download_all_error()}</Alert>
       ) : null}
       <FinishStatsStrip summary={summary.data} />
       <FinishOrgsTable orgs={summary.data.orgs} />

@@ -2,6 +2,8 @@
 // src/worker/docsApi.ts): a multipart POST of the record's fields and the
 // file; staff send their Firebase ID token, fillers the invite token.
 
+import type { RetreatAssetKind } from '#/domain/recordFiles'
+
 export type UploadAuth = {
   inviteToken?: string
   idToken?: string
@@ -53,4 +55,15 @@ export function uploadTemplePhotoFile(
   input: { templeId: string; bytes: Uint8Array; contentType: string } & UploadAuth,
 ): Promise<{ photoPath: string }> {
   return postUpload('/api/photos/temple', { templeId: input.templeId }, input, input)
+}
+
+export function uploadRetreatAssetFile(
+  input: { retreatId: string; asset: RetreatAssetKind; bytes: Uint8Array; contentType: string } & UploadAuth,
+): Promise<{ photoPath: string }> {
+  return postUpload(
+    '/api/photos/retreat-asset',
+    { retreatId: input.retreatId, asset: input.asset },
+    input,
+    input,
+  )
 }

@@ -17,6 +17,12 @@ export type WorkerTemple = {
   photoPath: string | null
 }
 
+export type WorkerRetreat = {
+  id: string
+  type: 'he_phai' | 'giao_doan'
+  orgUnitId: string | null
+}
+
 export type MemberAdminFields = {
   id: string
   orgUnitId: string
@@ -48,6 +54,7 @@ export type MemberDirectoryPatchFields = {
 export type RecordSource = {
   getMember(memberId: string): Promise<WorkerMember | null>
   getTemple(templeId: string): Promise<WorkerTemple | null>
+  getRetreat(retreatId: string): Promise<WorkerRetreat | null>
   inviteExists(inviteId: string): Promise<boolean>
 }
 
@@ -107,6 +114,13 @@ export function recordSource(env: Pick<Env, 'DB'>): RecordSource {
             photoPath: row.photo_path,
           }
         : null
+    },
+    async getRetreat(retreatId) {
+      const row = await db
+        .prepare('SELECT id, type, org_unit_id FROM retreats WHERE id = ?')
+        .bind(retreatId)
+        .first<{ id: string; type: WorkerRetreat['type']; org_unit_id: string | null }>()
+      return row ? { id: row.id, type: row.type, orgUnitId: row.org_unit_id } : null
     },
     async inviteExists(inviteId) {
       return (await db.prepare('SELECT 1 FROM invites WHERE id = ?').bind(inviteId).first()) !== null

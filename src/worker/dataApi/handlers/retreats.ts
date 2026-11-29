@@ -27,6 +27,13 @@ import {
   type RetreatType,
   type RetreatWritableFields,
 } from '#/domain/retreat'
+import {
+  addedFiles,
+  droppedFiles,
+  foreignRetreatFiles,
+  retreatCertificateFilePaths,
+  retreatFolder,
+} from '#/domain/recordFiles'
 import { assertExtraFieldsEditable, assertRetreatFormFields } from '#/domain/retreatFormValidation'
 import type { RetreatSession, RetreatSessionBuoi } from '#/domain/retreatSession'
 import { assertSessionSchedule } from '#/domain/retreatSessionSchedule'
@@ -48,7 +55,7 @@ import {
   type Body,
 } from '../input'
 import { eq, listPage, type Filter } from '../listPage'
-import { authorize, type Versioned } from '../records'
+import { authorize, requireOwnUploadedFiles, type Versioned } from '../records'
 import { route, type DataRoute } from '../route'
 import { retreatFromRow, retreatToRow, type RetreatRow } from '../rows/retreat'
 import {
@@ -123,10 +130,19 @@ async function requireRetreat(db: D1Database, id: string): Promise<StoredRetreat
 
 async function writeUpdate(ctx: DataContext, before: StoredRetreat, after: Retreat): Promise<void> {
   authorize(canUpdateRetreat(ctx.caller, before.retreat, after))
+  const beforePaths = retreatCertificateFilePaths(before.retreat.certificate)
+  const afterPaths = retreatCertificateFilePaths(after.certificate)
+  await requireOwnUploadedFiles(
+    ctx.files,
+    foreignRetreatFiles(before.retreat.certificate, after.certificate, after.id),
+    addedFiles(beforePaths, afterPaths),
+  )
   await runBatch(ctx.db, [
     updateVersionedStatement(ctx.db, 'retreats', retreatToRow(after), before.version),
     conflictGuard(ctx.db),
   ])
+  // A replaced signature / seal is removed once the retreat no longer points at it.
+  ctx.files.deleteLater(droppedFiles(beforePaths, afterPaths, retreatFolder(after.id)))
 }
 
 /** Short code for certificate numbers (unique column; a clash fails the insert). */
@@ -164,6 +180,7 @@ async function create(
     throw new DomainError('INVALID_INPUT', 'orgUnitId is required for giao_doan and must be null for he_phai')
   }
   // A new retreat has no sessions yet, so its certificate must stay off.
+  // Signature / seal uploads need a retreat id, so create always clears those paths.
   assertRetreatFormFields(input.fields, { sessionCount: 0 })
   const retreat: Retreat = {
     id: newRecordId(),
@@ -178,6 +195,11 @@ async function create(
     createdAt: ctx.now,
     updatedAt: ctx.now,
     ...input.fields,
+    certificate: {
+      ...input.fields.certificate,
+      signatureImagePath: null,
+      sealImagePath: null,
+    },
   }
   authorize(canCreateRetreat(ctx.caller, retreat))
   await runBatch(ctx.db, [insertNewStatement(ctx.db, 'retreats', retreatToRow(retreat)), conflictGuard(ctx.db)])
@@ -230,6 +252,9 @@ async function deleteRetreat(ctx: DataContext, input: { id: string }): Promise<{
     deleteVersionedStatement(ctx.db, 'retreats', input.id, stored.version),
     conflictGuard(ctx.db),
   ])
+  ctx.files.deleteLater(
+    droppedFiles(retreatCertificateFilePaths(stored.retreat.certificate), [], retreatFolder(input.id)),
+  )
   return { ok: true }
 }
 

@@ -2,18 +2,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Env } from './env'
 import { handlePhotosApi } from './photosApi'
-import type { WorkerMember, WorkerTemple } from './recordSource'
+import type { WorkerMember, WorkerRetreat, WorkerTemple } from './recordSource'
 import { multipartRequest } from './test/multipartRequest'
 
-const { getMember, getTemple, inviteExists, verifyFirebaseAdminToken } = vi.hoisted(() => ({
+const { getMember, getTemple, getRetreat, inviteExists, verifyFirebaseAdminToken } = vi.hoisted(() => ({
   getMember: vi.fn(),
   getTemple: vi.fn(),
+  getRetreat: vi.fn(),
   inviteExists: vi.fn(),
   verifyFirebaseAdminToken: vi.fn(),
 }))
 
 vi.mock('./recordSource', () => ({
-  recordSource: () => ({ getMember, getTemple, inviteExists }),
+  recordSource: () => ({ getMember, getTemple, getRetreat, inviteExists }),
 }))
 
 vi.mock('./verifyFirebaseAdmin', () => ({ verifyFirebaseAdminToken }))
@@ -39,6 +40,8 @@ const draftTemple: WorkerTemple = {
   inviteId: 'invite-1',
   photoPath: null,
 }
+
+const giaoDoanRetreat: WorkerRetreat = { id: 'r1', type: 'giao_doan', orgUnitId: 'gd-i' }
 
 const hePhaiAdmin = { uid: 'admin-1', role: 'he_phai_admin', orgUnitId: null }
 const ownGiaoDoanAdmin = { uid: 'gd-admin', role: 'giao_doan_admin', orgUnitId: 'gd-i' }
@@ -78,6 +81,7 @@ beforeEach(() => {
   put = vi.fn(async () => null)
   getMember.mockResolvedValue(draftMember)
   getTemple.mockResolvedValue(draftTemple)
+  getRetreat.mockResolvedValue(giaoDoanRetreat)
   inviteExists.mockResolvedValue(true)
 })
 
@@ -242,4 +246,87 @@ it('answers 404 for the removed presign and delete routes', async () => {
     makeEnv(),
   )
   expect(response.status).toBe(404)
+})
+
+describe('POST /api/photos/retreat-asset', () => {
+  const fields = { retreatId: 'r1', asset: 'signature' }
+
+  it.each([ownGiaoDoanAdmin, hePhaiAdmin])('writes the image for the organizer $role', async (staff) => {
+    verifyFirebaseAdminToken.mockResolvedValue(staff)
+
+    const response = await upload('/api/photos/retreat-asset', fields, { idToken: 'staff-token' })
+
+    expect(response.status).toBe(200)
+    const { photoPath } = (await response.json()) as { photoPath: string }
+    expect(photoPath).toMatch(/^retreats\/r1\/signature-[a-f0-9]{12}\.jpg$/)
+    expect(put).toHaveBeenCalledWith(photoPath, JPEG, { httpMetadata: { contentType: 'image/jpeg' } })
+  })
+
+  it('keys a seal under the retreat folder', async () => {
+    verifyFirebaseAdminToken.mockResolvedValue(ownGiaoDoanAdmin)
+
+    const response = await upload('/api/photos/retreat-asset', { ...fields, asset: 'seal' }, { idToken: 't' })
+
+    expect(((await response.json()) as { photoPath: string }).photoPath).toMatch(/^retreats\/r1\/seal-/)
+  })
+
+  it('refuses staff of another giáo đoàn', async () => {
+    verifyFirebaseAdminToken.mockResolvedValue(otherGiaoDoanAdmin)
+
+    const response = await upload('/api/photos/retreat-asset', fields, { idToken: 'gd-token' })
+
+    expect(response.status).toBe(403)
+    expect(put).not.toHaveBeenCalled()
+  })
+
+  it('refuses a giáo đoàn admin on a hệ phái retreat', async () => {
+    verifyFirebaseAdminToken.mockResolvedValue(ownGiaoDoanAdmin)
+    getRetreat.mockResolvedValue({ id: 'r1', type: 'he_phai', orgUnitId: null })
+
+    const response = await upload('/api/photos/retreat-asset', fields, { idToken: 'gd-token' })
+
+    expect(response.status).toBe(403)
+  })
+
+  it('refuses a request without a token, even with an invite token', async () => {
+    const response = await upload('/api/photos/retreat-asset', { ...fields, inviteToken: 'invite-1' })
+
+    expect(response.status).toBe(401)
+    expect(put).not.toHaveBeenCalled()
+  })
+
+  it('refuses an invalid token', async () => {
+    verifyFirebaseAdminToken.mockResolvedValue(null)
+
+    const response = await upload('/api/photos/retreat-asset', fields, { idToken: 'bad' })
+
+    expect(response.status).toBe(401)
+  })
+
+  it('refuses an unknown asset kind', async () => {
+    verifyFirebaseAdminToken.mockResolvedValue(ownGiaoDoanAdmin)
+
+    const response = await upload('/api/photos/retreat-asset', { ...fields, asset: 'logo' }, { idToken: 't' })
+
+    expect(response.status).toBe(400)
+    expect(put).not.toHaveBeenCalled()
+  })
+
+  it('answers 404 for an unknown retreat', async () => {
+    verifyFirebaseAdminToken.mockResolvedValue(ownGiaoDoanAdmin)
+    getRetreat.mockResolvedValue(null)
+
+    const response = await upload('/api/photos/retreat-asset', fields, { idToken: 't' })
+
+    expect(response.status).toBe(404)
+  })
+
+  it('refuses an SVG', async () => {
+    verifyFirebaseAdminToken.mockResolvedValue(ownGiaoDoanAdmin)
+
+    const response = await upload('/api/photos/retreat-asset', fields, { idToken: 't', bytes: SVG })
+
+    expect(response.status).toBe(400)
+    expect(put).not.toHaveBeenCalled()
+  })
 })

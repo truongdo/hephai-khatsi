@@ -19,7 +19,15 @@ import type { RetreatStaffMember } from '#/repositories/retreatRepo'
 import { registrationToRow } from '../rows/registration'
 import { retreatToRow } from '../rows/retreat'
 import { clearData, insertStatement } from '../test/db'
-import { NOW, callData, expectDomainError, fullTableScans, queryPlansOf } from '../test/callData'
+import {
+  NOW,
+  callData,
+  expectDomainError,
+  fileCalls,
+  fullTableScans,
+  missingFiles,
+  queryPlansOf,
+} from '../test/callData'
 
 type Page = { items: RetreatAdminListItem[]; nextCursor: string | null }
 
@@ -64,6 +72,16 @@ const FIELDS = {
 
 beforeEach(async () => {
   await clearData()
+  fileCalls.length = 0
+  missingFiles.clear()
+})
+
+const SIGNATURE = 'retreats/r1/signature-aaaaaaaaaaaa.jpg'
+const SIGNATURE_2 = 'retreats/r1/signature-bbbbbbbbbbbb.jpg'
+const SEAL = 'retreats/r1/seal-cccccccccccc.jpg'
+const withImages = (signatureImagePath: string | null, sealImagePath: string | null) => ({
+  ...FIELDS,
+  certificate: { ...DEFAULT_RETREAT_CERTIFICATE, signatureImagePath, sealImagePath },
 })
 
 describe('retreats/create', () => {
@@ -237,6 +255,48 @@ describe('retreats/update', () => {
     expect(await versionOf('r1')).toBe(2)
     await callData('retreats/update', { id: 'r1', fields: FIELDS }, gdAdmin)
     expect(await versionOf('r1')).toBe(3)
+  })
+
+  it('deletes a replaced signature or seal image and keeps the ones still referenced', async () => {
+    await seedRetreats(
+      retreatDraft({
+        certificate: { ...DEFAULT_RETREAT_CERTIFICATE, signatureImagePath: SIGNATURE, sealImagePath: SEAL },
+      }),
+    )
+
+    await callData('retreats/update', { id: 'r1', fields: withImages(SIGNATURE_2, SEAL) }, gdAdmin)
+
+    expect(fileCalls).toEqual([{ action: 'delete', paths: [SIGNATURE] }])
+
+    fileCalls.length = 0
+    await callData('retreats/update', { id: 'r1', fields: withImages(SIGNATURE_2, null) }, gdAdmin)
+
+    expect(fileCalls).toEqual([{ action: 'delete', paths: [SEAL] }])
+  })
+
+  it('refuses an image path of another retreat or one that was never uploaded', async () => {
+    await seedRetreats(retreatDraft())
+
+    await expectDomainError(
+      callData('retreats/update', { id: 'r1', fields: withImages('retreats/other/signature-aaaaaaaaaaaa.jpg', null) }, gdAdmin),
+      'INVALID_INPUT',
+    )
+    missingFiles.add(SIGNATURE)
+    await expectDomainError(
+      callData('retreats/update', { id: 'r1', fields: withImages(SIGNATURE, null) }, gdAdmin),
+      'INVALID_INPUT',
+    )
+    expect(fileCalls).toEqual([])
+  })
+
+  it('does not delete files when only the status changes', async () => {
+    await seedRetreats(
+      retreatDraft({ certificate: { ...DEFAULT_RETREAT_CERTIFICATE, signatureImagePath: SIGNATURE } }),
+    )
+
+    await callData('retreats/set-status', { id: 'r1', status: 'open' }, gdAdmin)
+
+    expect(fileCalls).toEqual([])
   })
 
   it('refuses a giáo đoàn admin of another org unit', async () => {
@@ -421,6 +481,16 @@ describe('retreats/delete', () => {
     await seedRetreats(retreatDraft({ status }))
     await expectDomainError(callData('retreats/delete', { id: 'r1' }, gdAdmin), 'FORBIDDEN')
     expect(await versionOf('r1')).toBe(1)
+  })
+
+  it('deletes the certificate images of a deleted draft', async () => {
+    await seedRetreats(
+      retreatDraft({
+        certificate: { ...DEFAULT_RETREAT_CERTIFICATE, signatureImagePath: SIGNATURE, sealImagePath: SEAL },
+      }),
+    )
+    await callData('retreats/delete', { id: 'r1' }, gdAdmin)
+    expect(fileCalls).toEqual([{ action: 'delete', paths: [SIGNATURE, SEAL] }])
   })
 
   it('refuses other org units, anon and kiểm soát', async () => {

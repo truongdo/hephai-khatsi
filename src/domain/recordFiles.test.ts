@@ -5,7 +5,11 @@ import {
   foreignMemberFiles,
   foreignTempleFiles,
   memberFilePaths,
+  foreignRetreatFiles,
   moveMemberFiles,
+  retreatAssetKey,
+  retreatCertificateFilePaths,
+  retreatFolder,
   templeFilePaths,
 } from './recordFiles'
 
@@ -120,5 +124,29 @@ describe('foreignMemberFiles / foreignTempleFiles', () => {
   it('ignores paths the record already had (older data)', () => {
     const legacy = { photoPath: 'members/old-id/photo.jpg' }
     expect(foreignMemberFiles(legacy, legacy, 'a')).toEqual([])
+  })
+})
+
+describe('retreat certificate images', () => {
+  it('keys an asset under the retreat folder', () => {
+    expect(retreatFolder('r1')).toBe('retreats/r1/')
+    expect(retreatAssetKey('r1', 'seal', 'abc123')).toBe('retreats/r1/seal-abc123.jpg')
+  })
+
+  it('lists the signature and seal in use', () => {
+    expect(retreatCertificateFilePaths({ signatureImagePath: 'a', sealImagePath: null })).toEqual(['a'])
+    expect(retreatCertificateFilePaths({ signatureImagePath: null, sealImagePath: null })).toEqual([])
+  })
+
+  it('flags only added paths that are not this retreat upload keys', () => {
+    const own = retreatAssetKey('r1', 'signature', 'abc123')
+    const none = { signatureImagePath: null, sealImagePath: null }
+    expect(foreignRetreatFiles(none, { signatureImagePath: own, sealImagePath: null }, 'r1')).toEqual([])
+    expect(
+      foreignRetreatFiles(none, { signatureImagePath: retreatAssetKey('r2', 'signature', 'abc123'), sealImagePath: own }, 'r1'),
+    ).toEqual(['retreats/r2/signature-abc123.jpg'])
+    // an unchanged path is never re-checked
+    const legacy = { signatureImagePath: 'legacy/sig.png', sealImagePath: null }
+    expect(foreignRetreatFiles(legacy, legacy, 'r1')).toEqual([])
   })
 })

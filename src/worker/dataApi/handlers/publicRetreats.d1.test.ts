@@ -422,9 +422,40 @@ describe('my-retreats/list', () => {
     )
     expect(items.map((item) => item.retreat.id)).toEqual(['r-b', 'r-a'])
     expect(items[0]?.displayStatus).toBe('pending')
+    expect(items.map((item) => item.certificateNumber)).toEqual([null, null])
 
     const plans = await queryPlansOf('my-retreats/list', { sessionToken }, null, IN_WINDOW)
     expect(fullTableScans(plans)).toEqual([])
+  })
+
+  it('carries the certificate number of a completed registration', async () => {
+    await seedMembers(memberWithPhone())
+    await seedRetreats(openSelfRetreat({ id: 'r-a', name: 'A' }), openSelfRetreat({ id: 'r-b', name: 'B' }))
+    await seedRegistrations(
+      registrationDraft({
+        id: 'r-a_' + MEMBER_ID,
+        retreatId: 'r-a',
+        participation: 'completed',
+        createdAt: '2026-07-01T00:00:00.000Z',
+      }),
+      registrationDraft({ id: 'r-b_' + MEMBER_ID, retreatId: 'r-b', createdAt: '2026-07-05T00:00:00.000Z' }),
+    )
+    await env.DB.prepare(
+      `INSERT INTO retreat_certificates (number, retreat_id, registration_id, member_id, issued_at, data)
+       VALUES ('CN-1', 'r-a', ?, ?, ?, '{}')`,
+    )
+      .bind('r-a_' + MEMBER_ID, MEMBER_ID, IN_WINDOW)
+      .run()
+    const { sessionToken } = await verifySession()
+
+    const { items } = await callData<{ items: MyRetreatListItem[] }>(
+      'my-retreats/list',
+      { sessionToken },
+      null,
+      IN_WINDOW,
+    )
+
+    expect(items.map((item) => item.certificateNumber)).toEqual([null, 'CN-1'])
   })
 
   it('requires a member session', async () => {

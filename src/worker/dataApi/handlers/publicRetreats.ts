@@ -33,8 +33,11 @@ import {
 } from '../rows/registration'
 import { retreatFromRow, type RetreatRow } from '../rows/retreat'
 import {
+  chunk,
   conflictGuard,
   insertNewStatement,
+  MAX_BOUND_PARAMS,
+  placeholders,
   insertStatement,
   newRecordId,
   runBatch,
@@ -80,6 +83,8 @@ export type MyRetreatListItem = {
     status: Retreat['status']
   }
   displayStatus: ReturnType<typeof memberRegistrationDisplayStatus>
+  /** Set once the retreat finished and the member earned a certificate (AC42). */
+  certificateNumber: string | null
 }
 
 type AttemptRow = {
@@ -290,6 +295,11 @@ async function listMyRetreats(
         )
   const retreatById = new Map(retreatRows.map((row) => [row.id, retreatFromRow(row)]))
 
+  const certificateNumbers = await certificateNumbersByRegistration(
+    ctx.db,
+    rows.filter((row) => row.participation === 'completed').map((row) => row.id),
+  )
+
   const items: MyRetreatListItem[] = []
   for (const row of rows) {
     const registration = registrationFromRow(row)
@@ -309,9 +319,28 @@ async function listMyRetreats(
         status: retreat.status,
       },
       displayStatus: memberRegistrationDisplayStatus(registration),
+      certificateNumber: certificateNumbers.get(registration.id) ?? null,
     })
   }
   return { items }
+}
+
+/** Certificate numbers by registration id, in one query per chunk (unique `registration_id` index). */
+async function certificateNumbersByRegistration(
+  db: D1Database,
+  registrationIds: readonly string[],
+): Promise<Map<string, string>> {
+  const numbers = new Map<string, string>()
+  for (const ids of chunk(registrationIds, MAX_BOUND_PARAMS)) {
+    const rows = await selectAll<{ registration_id: string; number: string }>(
+      db,
+      `SELECT registration_id, number FROM retreat_certificates
+       WHERE registration_id IN (${placeholders(ids.length)})`,
+      ids,
+    )
+    for (const row of rows) numbers.set(row.registration_id, row.number)
+  }
+  return numbers
 }
 
 async function readOrgListStatus(

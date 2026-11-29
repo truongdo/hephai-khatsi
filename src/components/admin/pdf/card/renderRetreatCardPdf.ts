@@ -10,7 +10,7 @@ import {
   type RetreatCardPdfRenderInput,
 } from './RetreatCardPdfDocument'
 
-async function fetchAsDataUrl(url: string): Promise<string | null> {
+export async function fetchAsDataUrl(url: string): Promise<string | null> {
   try {
     const response = await fetch(url)
     if (!response.ok) return null

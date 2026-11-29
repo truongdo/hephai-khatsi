@@ -489,7 +489,7 @@ describe('RetreatFormPage', () => {
   })
 
   describe('certificate', () => {
-    it('shows signer fields and a disabled image slot placeholder', async () => {
+    it('shows signer fields and the signature / seal image slots', async () => {
       retreatFixture = {
         ...baseRetreat,
         certificate: { ...DEFAULT_RETREAT_CERTIFICATE, enabled: true, signerName: 'TM. Ban Thư ký' },
@@ -497,8 +497,8 @@ describe('RetreatFormPage', () => {
       renderForm({ mode: 'edit' })
       expect(await screen.findByDisplayValue('TM. Ban Thư ký')).toBeTruthy()
       expect(screen.getByDisplayValue('80')).toBeTruthy()
-      const slots = screen.getAllByText(m.retreat_form_certificate_image_soon())
-      expect(slots).toHaveLength(2)
+      expect(screen.getByLabelText(m.retreat_form_certificate_signature_image())).toBeEnabled()
+      expect(screen.getByLabelText(m.retreat_form_certificate_seal_image())).toBeEnabled()
     })
   })
 

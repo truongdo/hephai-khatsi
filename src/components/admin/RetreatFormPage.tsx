@@ -335,6 +335,9 @@ function RetreatFormShell({
           enabled={draft.certificate.enabled}
           minRatePct={draft.certificate.minRatePct}
           signerName={draft.certificate.signerName}
+          signatureImagePath={draft.certificate.signatureImagePath}
+          sealImagePath={draft.certificate.sealImagePath}
+          retreatId={retreatId ?? null}
           setDraft={setDraft}
           error={errors.certificate}
         />

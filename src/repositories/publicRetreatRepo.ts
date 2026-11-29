@@ -26,6 +26,7 @@ export type MyRetreatListItem = {
     'id' | 'name' | 'type' | 'orgUnitId' | 'diaDiem' | 'thoiGianBatDau' | 'thoiGianKetThuc' | 'status'
   >
   displayStatus: MemberRegistrationDisplayStatus
+  certificateNumber: string | null
 }
 
 export type MemberSessionStartOutcome = 'found' | 'not_found'

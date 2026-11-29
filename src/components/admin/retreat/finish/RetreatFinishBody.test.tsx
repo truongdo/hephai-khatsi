@@ -19,12 +19,16 @@ const previewMock = vi.hoisted(() => vi.fn())
 const summaryMock = vi.hoisted(() => vi.fn())
 const finishMock = vi.hoisted(() => vi.fn())
 const exportMock = vi.hoisted(() => vi.fn())
+const downloadCertsMock = vi.hoisted(() => vi.fn())
 
 vi.mock('#/repositories/retreatFinishRepo', () => ({
   retreatFinishRepo: { preview: previewMock, summary: summaryMock },
 }))
 vi.mock('#/use-cases/finishRetreat', () => ({ finishRetreat: finishMock }))
 vi.mock('#/use-cases/exportRetreatReport', () => ({ exportRetreatReport: exportMock }))
+vi.mock('#/use-cases/downloadRetreatCertificates', () => ({
+  downloadRetreatCertificates: downloadCertsMock,
+}))
 
 beforeAll(stubMantineBrowserApis)
 
@@ -118,6 +122,7 @@ beforeEach(() => {
   summaryMock.mockReset().mockResolvedValue(summary)
   finishMock.mockReset().mockResolvedValue({ retreat: { ...retreat, status: 'finished' } })
   exportMock.mockReset().mockResolvedValue(undefined)
+  downloadCertsMock.mockReset().mockResolvedValue(undefined)
 })
 
 afterEach(cleanup)
@@ -158,11 +163,30 @@ describe('RetreatFinishBody', () => {
     expect(screen.getAllByText('12').length).toBeGreaterThan(0)
     expect(summaryMock).toHaveBeenCalledWith({ retreatId: 'r1' })
     expect(screen.queryByRole('button', { name: m.retreat_finish_button() })).toBeNull()
-    expect(
-      (screen.getByRole('button', { name: m.retreat_finish_download_certs() }) as HTMLButtonElement).disabled,
-    ).toBe(true)
 
     await user.click(screen.getByRole('button', { name: m.retreat_finish_export() }))
     expect(exportMock).toHaveBeenCalledWith({ retreatId: 'r1', summary })
+  })
+
+  it('downloads all certificates as one PDF', async () => {
+    const user = userEvent.setup()
+    renderBody({ status: 'finished' })
+    await user.click(await screen.findByRole('button', { name: m.retreat_finish_download_certs() }))
+    expect(downloadCertsMock).toHaveBeenCalledWith({ retreatId: 'r1', retreatCode: 'abc123' })
+  })
+
+  it('shows an error when the certificates cannot be downloaded', async () => {
+    const user = userEvent.setup()
+    downloadCertsMock.mockRejectedValue(new Error('boom'))
+    renderBody({ status: 'finished' })
+    await user.click(await screen.findByRole('button', { name: m.retreat_finish_download_certs() }))
+    expect(await screen.findByText(m.retreat_certificate_download_all_error())).toBeTruthy()
+  })
+
+  it('disables the certificate download when none were issued', async () => {
+    summaryMock.mockResolvedValue({ ...summary, certificateCount: 0 })
+    renderBody({ status: 'finished' })
+    const button = await screen.findByRole('button', { name: m.retreat_finish_download_certs() })
+    expect((button as HTMLButtonElement).disabled).toBe(true)
   })
 })
