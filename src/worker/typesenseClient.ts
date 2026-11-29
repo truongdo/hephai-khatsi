@@ -41,7 +41,10 @@ const templesSchema = {
   default_sorting_field: 'updatedAt',
 }
 
-type TypesenseEnv = Pick<Env, 'TYPESENSE_API_KEY' | 'TYPESENSE_HOST'>
+type TypesenseEnv = Pick<
+  Env,
+  'TYPESENSE_API_KEY' | 'TYPESENSE_HOST' | 'TYPESENSE_COLLECTION_PREFIX'
+>
 
 function normalizeHost(host?: string): string {
   const base = host?.trim() || DEFAULT_HOST
@@ -57,6 +60,9 @@ type MultiSearchResponse = {
 export function createTypesenseClient(env: TypesenseEnv) {
   const host = normalizeHost(env.TYPESENSE_HOST)
   const apiKey = env.TYPESENSE_API_KEY
+  const prefix = env.TYPESENSE_COLLECTION_PREFIX?.trim() ?? ''
+  /** The collection's name on the server; callers pass the unprefixed one. */
+  const remoteName = (collection: string) => `${prefix}${collection}`
 
   function headers(contentType = 'application/json'): Record<string, string> {
     const h: Record<string, string> = { 'X-TYPESENSE-API-KEY': apiKey }
@@ -71,7 +77,7 @@ export function createTypesenseClient(env: TypesenseEnv) {
     const postRes = await fetch(`${host}/collections`, {
       method: 'POST',
       headers: headers(),
-      body: JSON.stringify(schema),
+      body: JSON.stringify({ ...schema, name: remoteName(name) }),
     })
     if (!postRes.ok) {
       throw new Error(`Typesense create collection ${name} failed: ${postRes.status}`)
@@ -79,7 +85,7 @@ export function createTypesenseClient(env: TypesenseEnv) {
   }
 
   async function deleteCollectionIfExists(name: string): Promise<void> {
-    const collectionUrl = `${host}/collections/${name}`
+    const collectionUrl = `${host}/collections/${remoteName(name)}`
     const getRes = await fetch(collectionUrl, { headers: headers() })
     if (getRes.status === 404) return
     if (!getRes.ok) {
@@ -98,7 +104,7 @@ export function createTypesenseClient(env: TypesenseEnv) {
     name: string,
     schema: typeof membersSchema | typeof templesSchema,
   ): Promise<void> {
-    const collectionUrl = `${host}/collections/${name}`
+    const collectionUrl = `${host}/collections/${remoteName(name)}`
     const getRes = await fetch(collectionUrl, { headers: headers() })
     if (getRes.ok) return
     if (getRes.status !== 404) {
@@ -135,12 +141,12 @@ export function createTypesenseClient(env: TypesenseEnv) {
       const body = {
         searches: [
           {
-            collection: TYPESENSE_MEMBERS_COLLECTION,
+            collection: remoteName(TYPESENSE_MEMBERS_COLLECTION),
             query_by: MEMBERS_QUERY_BY,
             ...searchBase,
           },
           {
-            collection: TYPESENSE_TEMPLES_COLLECTION,
+            collection: remoteName(TYPESENSE_TEMPLES_COLLECTION),
             query_by: TEMPLES_QUERY_BY,
             ...searchBase,
           },
@@ -175,7 +181,7 @@ export function createTypesenseClient(env: TypesenseEnv) {
 
     async upsert(collection: string, doc: object): Promise<void> {
       const res = await fetch(
-        `${host}/collections/${collection}/documents?action=upsert`,
+        `${host}/collections/${remoteName(collection)}/documents?action=upsert`,
         {
           method: 'POST',
           headers: headers(),
@@ -188,7 +194,7 @@ export function createTypesenseClient(env: TypesenseEnv) {
     },
 
     async deleteDocument(collection: string, id: string): Promise<void> {
-      const res = await fetch(`${host}/collections/${collection}/documents/${id}`, {
+      const res = await fetch(`${host}/collections/${remoteName(collection)}/documents/${id}`, {
         method: 'DELETE',
         headers: headers(),
       })
@@ -200,7 +206,7 @@ export function createTypesenseClient(env: TypesenseEnv) {
     async importDocuments(collection: string, docs: object[]): Promise<void> {
       const ndjson = docs.map((doc) => JSON.stringify(doc)).join('\n')
       const res = await fetch(
-        `${host}/collections/${collection}/documents/import?action=upsert`,
+        `${host}/collections/${remoteName(collection)}/documents/import?action=upsert`,
         {
           method: 'POST',
           headers: headers('text/plain'),

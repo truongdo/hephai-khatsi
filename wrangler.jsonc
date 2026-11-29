@@ -29,5 +29,26 @@
   ],
   "vars": {
     "FIREBASE_PROJECT_ID": "hephaikhatsi-82658"
+  },
+  "env": {
+    // Staging: Worker `hephai-khatsi-staging` (pnpm deploy:staging), built with
+    // `.env.staging`. Bindings and vars are not inherited, so they are repeated.
+    "staging": {
+      "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "dev-photos" }],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "hephai-khatsi-staging",
+          "database_id": "ebe6de62-f04e-4882-ab36-3aa26ec9ba2d",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "vars": {
+        "FIREBASE_PROJECT_ID": "hephaikhatsi-dev",
+        // Staging shares the Typesense server with production: its
+        // collections are `staging_khatsi_*`.
+        "TYPESENSE_COLLECTION_PREFIX": "staging_"
+      }
+    }
   }
 }

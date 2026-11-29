@@ -26,6 +26,7 @@ project.inlang/cache
 *.swp
 .env.prod
 .env.dev
+.env.staging
 
 # Firestore export of the D1 migration (personal data; delete it after the cutover)
 .d1-migration/

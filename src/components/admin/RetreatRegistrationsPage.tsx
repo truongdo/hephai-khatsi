@@ -15,7 +15,7 @@ import { useOrgListMutations } from '#/components/admin/retreat/orgList/useOrgLi
 import { CancelRegistrationModal } from '#/components/admin/retreat/registrations/CancelRegistrationModal'
 import { ProxyRegistrationModal } from '#/components/admin/retreat/registrations/ProxyRegistrationModal'
 import { RegistrationBulkBar } from '#/components/admin/retreat/registrations/RegistrationBulkBar'
-import { RegistrationFilters } from '#/components/admin/retreat/registrations/RegistrationFilters'
+import { RegistrationFilters } from '#/components/admin/retreat/registrations/RegistrationFilters.tsx'
 import {
   INITIAL_REGISTRATION_FILTERS,
   nextSort,

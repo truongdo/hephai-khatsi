@@ -6,4 +6,6 @@ export type Env = {
   FIREBASE_SERVICE_ACCOUNT_JSON: string
   TYPESENSE_API_KEY: string
   TYPESENSE_HOST?: string
+  /** Prepended to every Typesense collection name (staging shares the server with production). */
+  TYPESENSE_COLLECTION_PREFIX?: string
 }
