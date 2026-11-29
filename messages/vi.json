@@ -41,6 +41,7 @@
   "admin_search_reindex_success": "Đã lập chỉ mục {members} thành viên và {temples} tịnh xá",
   "admin_search_reindex_error": "Không tạo lại chỉ mục được",
   "admin_retreats_create": "Thêm mới",
+  "admin_retreats_guide": "Hướng dẫn sử dụng",
   "admin_retreats_filter_org_unit": "Giáo đoàn",
   "admin_retreats_filter_status": "Trạng thái",
   "admin_retreats_col_name": "Tên khóa tu",

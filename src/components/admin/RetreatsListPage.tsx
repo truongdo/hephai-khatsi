@@ -195,9 +195,20 @@ export function RetreatsListPage() {
     <Stack>
       <Group justify="space-between" align="center" wrap="wrap" gap="sm">
         <Title order={2}>{m.admin_nav_retreats()}</Title>
-        <Button component={Link} to="/admin/retreats/new">
-          {m.admin_retreats_create()}
-        </Button>
+        <Group gap="sm">
+          <Button
+            component="a"
+            href="/huong-dan-khoa-tu.html"
+            target="_blank"
+            rel="noopener"
+            variant="default"
+          >
+            {m.admin_retreats_guide()}
+          </Button>
+          <Button component={Link} to="/admin/retreats/new">
+            {m.admin_retreats_create()}
+          </Button>
+        </Group>
       </Group>
 
       <Group wrap="wrap" gap="sm" align="flex-end">

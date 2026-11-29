@@ -201,6 +201,15 @@ describe('RetreatsListPage', () => {
     expect(detailLink.getAttribute('href')).toBe('/admin/retreats/r1/registrations')
   })
 
+  it('links to the usage guide in a new tab', async () => {
+    renderList()
+    const guide = await screen.findByRole('link', {
+      name: m.admin_retreats_guide(),
+    })
+    expect(guide.getAttribute('href')).toBe('/huong-dan-khoa-tu.html')
+    expect(guide.getAttribute('target')).toBe('_blank')
+  })
+
   it('shows schedule columns as GMT+7 dates without time', async () => {
     renderList()
     await screen.findByText('Khóa tu mùa hè')

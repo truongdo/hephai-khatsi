@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng dẫn Quản lý khoá tu</title>
+<style>
+  :root { --main:#8a4b12; --soft:#fbf3e8; --line:#e6d6c0; --ok:#2e7d32; --warn:#b26a00; --bad:#c62828; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#2b2118; background:#fff; }
+  header { background:var(--main); color:#fff; padding:28px 20px; }
+  header h1 { margin:0 0 6px; font-size:26px; }
+  header p { margin:0; opacity:.9; }
+  main, nav .in { max-width:860px; margin:0 auto; padding:0 20px; }
+  nav { position:sticky; top:0; background:#fff; border-bottom:1px solid var(--line); z-index:5; }
+  nav .in { display:flex; gap:8px; overflow-x:auto; padding:10px 20px; }
+  nav a { white-space:nowrap; text-decoration:none; color:var(--main); border:1px solid var(--line); border-radius:999px; padding:6px 14px; font-size:15px; }
+  nav a:hover { background:var(--soft); }
+  section { padding:30px 0 6px; }
+  h2 { font-size:22px; margin:0 0 6px; color:var(--main); }
+  h3 { font-size:17px; margin:22px 0 6px; }
+  .who { color:#6b5a48; margin:0 0 14px; }
+  ol.steps { list-style:none; counter-reset:s; padding:0; margin:12px 0; }
+  ol.steps > li { counter-increment:s; position:relative; padding:12px 14px 12px 54px; margin-bottom:10px; background:var(--soft); border:1px solid var(--line); border-radius:10px; }
+  ol.steps > li::before { content:counter(s); position:absolute; left:14px; top:12px; width:28px; height:28px; border-radius:50%; background:var(--main); color:#fff; text-align:center; line-height:28px; font-weight:600; }
+  ol.steps b.t { display:block; }
+  .note, .tip, .stop { border-left:4px solid; padding:10px 14px; margin:12px 0; border-radius:4px; background:#fafafa; }
+  .tip { border-color:var(--ok); } .note { border-color:var(--warn); } .stop { border-color:var(--bad); }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:15px; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--soft); }
+  .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:12px 0; }
+  .flow span { background:var(--soft); border:1px solid var(--line); border-radius:8px; padding:6px 10px; }
+  .flow i { font-style:normal; color:#9a8670; }
+  code { background:#f3ece2; padding:1px 6px; border-radius:4px; font-size:14px; }
+  footer { margin:40px 0; color:#6b5a48; font-size:14px; }
+  details { border:1px solid var(--line); border-radius:8px; padding:8px 14px; margin:8px 0; }
+  summary { cursor:pointer; font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hướng dẫn Quản lý khoá tu</h1>
+  <p>Từ tạo khoá tu → đăng ký → xét duyệt → chốt danh sách → điểm danh → chứng nhận</p>
+</header>
+<nav><div class="in">
+  <a href="#tong-quan">Tổng quan</a>
+  <a href="#he-phai">Thư ký Hệ phái</a>
+  <a href="#giao-doan">Thư ký Giáo đoàn</a>
+  <a href="#kiem-soat">Ban Kiểm soát</a>
+  <a href="#thanh-vien">Thành viên (Tăng Ni)</a>
+  <a href="#hoi-dap">Hỏi nhanh</a>
+</div></nav>
+
+<main>
+
+<section id="tong-quan">
+  <h2>1. Tổng quan</h2>
+  <p>Có <b>hai cấp khoá tu</b>:</p>
+  <ul>
+    <li><b>Khoá tu Hệ phái</b>: do Ban Thư ký Hệ phái tổ chức, nhiều Giáo đoàn cùng gửi danh sách.</li>
+    <li><b>Khoá tu Giáo đoàn</b>: do Thư ký Giáo đoàn tổ chức, chỉ nhận thành viên của Giáo đoàn đó.</li>
+  </ul>
+
+  <h3>Một khoá tu đi qua các bước sau (không quay lại được sau khi chốt)</h3>
+  <div class="flow">
+    <span>1. Nháp</span><i>→</i><span>2. Đang mở đăng ký</span><i>→</i><span>3. Đã đóng đăng ký</span><i>→</i><span>4. Đã chốt danh sách</span><i>→</i><span>5. Đang diễn ra</span><i>→</i><span>6. Đã kết thúc</span>
+  </div>
+  <table>
+    <tr><th>Bước</th><th>Ai làm</th><th>Việc chính</th></tr>
+    <tr><td>Nháp</td><td>Người tổ chức</td><td>Soạn thông tin khoá tu. Còn xoá được.</td></tr>
+    <tr><td>Đang mở</td><td>Người tổ chức</td><td>Bấm <b>Mở đăng ký</b>. Thành viên tự đăng ký hoặc Thư ký đăng ký thay. Mở/đóng lại được.</td></tr>
+    <tr><td>Đã đóng</td><td>Thư ký Giáo đoàn, Thư ký Hệ phái</td><td>Duyệt đăng ký. Khoá Hệ phái: Giáo đoàn gửi danh sách, Hệ phái nhận hoặc trả lại.</td></tr>
+    <tr><td>Đã chốt</td><td>Người tổ chức</td><td>Bấm <b>Chốt danh sách</b>. Hệ thống cấp mã QR, in thẻ, nhập phòng.</td></tr>
+    <tr><td>Đang diễn ra</td><td>Ban Kiểm soát</td><td>Tự hiện khi hôm nay nằm trong ngày khoá tu. Quét QR điểm danh.</td></tr>
+    <tr><td>Đã kết thúc</td><td>Người tổ chức</td><td>Bấm <b>Kết thúc khoá tu</b>. Ghi lịch sử, cấp chứng nhận, xuất báo cáo. Chỉ còn xem.</td></tr>
+  </table>
+
+  <h3>Ai làm được gì</h3>
+  <table>
+    <tr><th>Vai trò</th><th>Đăng nhập?</th><th>Làm được</th></tr>
+    <tr><td>Thư ký Hệ phái</td><td>Có</td><td>Mọi việc ở mọi khoá tu.</td></tr>
+    <tr><td>Thư ký Giáo đoàn</td><td>Có</td><td>Toàn quyền khoá tu của Giáo đoàn mình. Ở khoá Hệ phái: chỉ làm phần Giáo đoàn mình.</td></tr>
+    <tr><td>Ban Kiểm soát / nhân sự điểm danh</td><td>Có</td><td>Chỉ quét QR điểm danh khoá tu được phân công.</td></tr>
+    <tr><td>Thành viên (Tăng Ni)</td><td>Không</td><td>Tự đăng ký, xem thẻ và tải chứng nhận bằng SĐT + CCCD + ngày sinh.</td></tr>
+  </table>
+</section>
+
+<section id="he-phai">
+  <h2>2. Thư ký Hệ phái</h2>
+  <p class="who">Tài khoản: Admin Hệ phái hoặc Thư ký Hệ phái. Vào mục <b>Khoá tu</b> trong trang quản trị.</p>
+
+  <h3>A. Tạo khoá tu</h3>
+  <ol class="steps">
+    <li><b class="t">Bấm tạo khoá tu mới</b>Chọn <b>Cấp tổ chức</b>: Hệ phái hoặc Giáo đoàn (chọn thêm Giáo đoàn tổ chức). Cấp không đổi được sau khi tạo.</li>
+    <li><b class="t">Điền form 7 nhóm</b>Thông tin chung · Đối tượng tham dự · Đăng ký · Mục điền bổ sung · Lịch buổi · Phân công điểm danh · Giấy chứng nhận.</li>
+    <li><b class="t">Khoá Hệ phái: chọn Giáo đoàn tham gia</b>Chọn <i>Tất cả</i> hoặc một danh sách Giáo đoàn.</li>
+    <li><b class="t">Lập lịch buổi</b>Bấm <b>Tạo nhanh Sáng / Chiều / Tối</b> cho mọi ngày, rồi sửa giờ nếu cần. Các buổi không được chồng giờ.</li>
+    <li><b class="t">Phân công điểm danh</b>Nhập email các tài khoản được quét QR cho khoá này.</li>
+    <li><b class="t">Bật giấy chứng nhận (nếu có)</b>Đặt tỷ lệ tham dự tối thiểu (mặc định 80%), người ký, tải ảnh chữ ký và con dấu. Muốn bật phải có ít nhất một buổi.</li>
+  </ol>
+  <div class="tip">Sau khi lưu, bấm <b>Sao chép link đăng ký</b> để gửi cho thành viên. Hoặc để họ vào cổng chung <code>/k</code>.</div>
+
+  <h3>B. Mở đăng ký và theo dõi</h3>
+  <ol class="steps">
+    <li><b class="t">Bấm Mở đăng ký</b>Khoá chuyển sang <i>Đang mở</i>. Chỉ nhận đăng ký trong khoảng ngày mở – đóng.</li>
+    <li><b class="t">Theo dõi ở thẻ Đăng ký</b>Xem số đăng ký, Chờ duyệt, Đã duyệt, Không duyệt. Lọc theo Giáo đoàn hoặc <i>Chỉ người có cảnh báo</i>.</li>
+    <li><b class="t">Hết hạn thì bấm Đóng đăng ký</b>Trạng thái đổi bằng tay. Cần thì mở lại được.</li>
+  </ol>
+
+  <h3>C. Nhận danh sách từ các Giáo đoàn (khoá Hệ phái)</h3>
+  <ol class="steps">
+    <li><b class="t">Mở thẻ Tổng hợp</b>Bảng liệt kê từng Giáo đoàn: số đăng ký, số đã duyệt, trạng thái danh sách.</li>
+    <li><b class="t">Với mỗi danh sách “Đã gửi”: bấm Nhận hoặc Trả lại</b>Trả lại phải ghi chú lý do. Giáo đoàn sẽ sửa và gửi lại. Danh sách đã nhận vẫn trả lại được cho đến khi chốt.</li>
+    <li><b class="t">Bấm Chốt danh sách</b>Cần ít nhất một danh sách đã nhận. Giáo đoàn nào chưa được nhận sẽ <b>không vào danh sách chính thức</b>. Hộp xác nhận sẽ liệt kê tên họ.</li>
+  </ol>
+  <div class="stop"><b>Chốt không hoàn tác được.</b> Kiểm tra kỹ trước khi bấm.</div>
+
+  <h3>D. Sau khi chốt</h3>
+  <ol class="steps">
+    <li><b class="t">Nhập phòng</b>Gõ trực tiếp vào ô Phòng trong bảng, hoặc nhập từ file Excel gồm hai cột <code>Mã đăng ký</code> và <code>Phòng</code>. Dòng sai sẽ được báo, dòng đúng vẫn nhập.</li>
+    <li><b class="t">Xuất Excel</b>5 loại: danh sách tham dự, theo Giáo đoàn, lưu trú có CCCD, theo phòng, đăng ký kèm câu trả lời.</li>
+    <li><b class="t">Thẻ &amp; QR</b>In PDF cho tất cả, một Giáo đoàn hoặc người được chọn. Khổ A4 (8 thẻ) hoặc thẻ đeo 9×13 cm. Có thể <b>Cấp lại thẻ</b> khi mất, mã cũ mất hiệu lực. <b>Huỷ tham dự</b> (có lý do) khi một người không dự nữa.</li>
+    <li><b class="t">Điểm danh</b>Xem thống kê theo buổi và theo người ở thẻ Điểm danh. Sửa thủ công được đến khi kết thúc, mọi thay đổi đều có lưu vết.</li>
+  </ol>
+
+  <h3>E. Kết thúc khoá tu</h3>
+  <ol class="steps">
+    <li><b class="t">Mở thẻ Kết thúc, bấm Kết thúc khoá tu</b>Hộp xác nhận cho biết số buổi chưa diễn ra (bị bỏ khỏi tỷ lệ), số người ghi lịch sử, số người đạt và chưa đạt.</li>
+    <li><b class="t">Hệ thống tự làm</b>Ghi lịch sử vào hồ sơ thành viên (người có mặt ít nhất 1 buổi) và cấp chứng nhận cho người đạt tỷ lệ.</li>
+    <li><b class="t">Xuất báo cáo tổng kết và tải tất cả chứng nhận</b>Báo cáo Excel có 4 sheet. Chứng nhận gộp trong một PDF.</li>
+  </ol>
+  <div class="note">Sau khi kết thúc, khoá tu chỉ còn xem và xuất file. Không sửa được đăng ký, phòng hay điểm danh.</div>
+</section>
+
+<section id="giao-doan">
+  <h2>3. Thư ký Giáo đoàn</h2>
+  <p class="who">Tài khoản: Thư ký Giáo đoàn. Chỉ thấy và làm việc với thành viên của Giáo đoàn mình.</p>
+
+  <h3>A. Khoá tu do Giáo đoàn tổ chức</h3>
+  <p>Làm như Thư ký Hệ phái (mục 2), nhưng chỉ tạo được khoá <b>cấp Giáo đoàn của mình</b>. Khác biệt: <b>không có bước gửi/nhận</b>. Khi đã đóng đăng ký và hết người chờ duyệt, bạn bấm <b>Chốt danh sách</b> ngay ở thẻ Đăng ký.</p>
+
+  <h3>B. Khoá tu Hệ phái: làm phần của Giáo đoàn mình</h3>
+  <ol class="steps">
+    <li><b class="t">Tìm khoá tu trong danh sách</b>Bạn thấy mọi khoá Hệ phái và khoá của Giáo đoàn mình.</li>
+    <li><b class="t">Đăng ký thay cho Tăng Ni</b>Ở thẻ Đăng ký, bấm <b>Đăng ký thay</b>. Tìm theo pháp danh, thế danh, SĐT hoặc CCCD. Chỉ tìm thấy người trong Giáo đoàn mình, và chỉ khi khoá cho phép đăng ký thay.</li>
+    <li><b class="t">Duyệt đăng ký</b>Bấm <b>Duyệt</b> hoặc <b>Không</b> (ghi lý do nếu muốn). Có thể chọn nhiều người để duyệt hàng loạt. Cột cảnh báo cho biết ai không đúng giới bộ, chưa đủ giới phẩm hoặc hạ lạp. Cảnh báo <b>không chặn</b>, bạn vẫn duyệt được.</li>
+    <li><b class="t">Gửi danh sách chính thức</b>Nút chỉ bật khi: khoá đã đóng đăng ký, Giáo đoàn có ít nhất một đăng ký, và không còn người <i>Chờ xét duyệt</i>.</li>
+    <li><b class="t">Chờ Hệ phái xử lý</b>Nếu bị <b>Trả lại</b>, đọc ghi chú, sửa rồi gửi lại.</li>
+  </ol>
+  <div class="stop"><b>Sau khi gửi, các nút Duyệt / Không / Huỷ bị khoá</b> và không nhận thêm đăng ký mới cho Giáo đoàn bạn, cho đến khi Hệ phái trả lại.</div>
+
+  <h3>C. Sau khi chốt</h3>
+  <ul>
+    <li>Nhập phòng và xuất Excel cho <b>phần Giáo đoàn mình</b>.</li>
+    <li>In thẻ cho Giáo đoàn mình, cấp lại thẻ hoặc huỷ tham dự một người.</li>
+    <li>Xem thống kê điểm danh phần mình.</li>
+    <li>Kết thúc khoá tu và chứng nhận: chỉ người tổ chức làm. Khoá Hệ phái do Hệ phái làm, khoá Giáo đoàn mình tổ chức do bạn làm.</li>
+  </ul>
+</section>
+
+<section id="kiem-soat">
+  <h2>4. Ban Kiểm soát / nhân sự điểm danh</h2>
+  <p class="who">Tài khoản được Thư ký phân công (nhập email) cho khoá tu. Dùng <b>điện thoại</b>.</p>
+  <ol class="steps">
+    <li><b class="t">Đăng nhập và mở trang Điểm danh</b>Địa chỉ <code>/admin/diem-danh</code>. Cho phép trình duyệt dùng camera. Cần mạng HTTPS.</li>
+    <li><b class="t">Chọn khoá tu</b>Chỉ cần nếu bạn được phân công nhiều khoá.</li>
+    <li><b class="t">Kiểm tra buổi hiện tại</b>Hệ thống tự chọn buổi theo giờ (từ 30 phút trước giờ bắt đầu đến giờ kết thúc). Nếu hiện “Chưa có buổi đang diễn ra”, hãy tự chọn một buổi trong ngày.</li>
+    <li><b class="t">Quét thẻ QR của từng người</b>Quét liên tục, không cần bấm sau mỗi lần. Xem kết quả: <b style="color:var(--ok)">xanh</b> = đã ghi có mặt · <b style="color:var(--warn)">vàng</b> = đã điểm danh buổi này rồi · <b style="color:var(--bad)">đỏ</b> = mã không hợp lệ, không thuộc khoá, hoặc đã huỷ tham dự.</li>
+    <li><b class="t">Người quên thẻ: bấm “Tìm theo tên”</b>Tìm và đánh dấu có mặt.</li>
+  </ol>
+  <div class="note">Mất mạng thì app báo “Không có kết nối, chưa ghi nhận”. Hãy quét lại khi có mạng, hệ thống không lưu chờ.</div>
+  <p>Điểm danh chỉ ghi được cho buổi của <b>hôm nay</b>, và chỉ khi khoá đã chốt danh sách. Tài khoản này không làm được việc gì khác với khoá tu.</p>
+</section>
+
+<section id="thanh-vien">
+  <h2>5. Thành viên (chư Tăng Ni)</h2>
+  <p class="who">Không cần tài khoản. Chỉ cần SĐT, CCCD và ngày sinh đã có trong hồ sơ.</p>
+
+  <h3>A. Đăng ký khoá tu</h3>
+  <ol class="steps">
+    <li><b class="t">Mở link khoá tu hoặc cổng chung <code>/k</code></b>Cổng chung chỉ liệt kê khoá đang mở đăng ký. Bấm <b>Đăng ký</b> ở khoá muốn tham gia.</li>
+    <li><b class="t">Xác minh danh tính</b>Nhập SĐT, rồi CCCD và ngày sinh. Nếu sai sẽ chỉ báo “Thông tin nhập không đúng”. Sai 5 lần liên tiếp sẽ bị chặn tạm 15 phút. Phiên xác minh giữ khoảng 30 phút.</li>
+    <li><b class="t">Kiểm tra thông tin và trả lời câu hỏi</b>Thông tin hồ sơ chỉ để xem. Nếu sai, bấm <b>Cập nhật hồ sơ</b>. Nếu hiện <b>Hoàn thiện hồ sơ</b> thì cần bổ sung hồ sơ trước khi đăng ký.</li>
+    <li><b class="t">Bấm Đăng ký</b>Trạng thái là <b>Chờ xét duyệt</b>.</li>
+  </ol>
+  <div class="tip">Chưa có hồ sơ? Khi vào bằng link riêng của khoá, hệ thống mở form khai hồ sơ mới.</div>
+
+  <h3>B. Theo dõi ở “Khoá tu của tôi” (<code>/k/cua-toi</code>)</h3>
+  <table>
+    <tr><th>Trạng thái</th><th>Nghĩa là</th><th>Bạn làm gì</th></tr>
+    <tr><td>Chờ xét duyệt</td><td>Ban Thư ký chưa xem</td><td>Có thể <b>Huỷ đăng ký</b>, rồi đăng ký lại nếu muốn</td></tr>
+    <tr><td>Đã duyệt / Không được duyệt</td><td>Có kết quả (kèm lý do nếu không duyệt)</td><td>Chờ chốt danh sách</td></tr>
+    <tr><td>Danh sách chính thức</td><td>Đã được chốt vào danh sách</td><td>Xem <b>thẻ điện tử có QR</b> và số phòng</td></tr>
+    <tr><td>Không vào danh sách chính thức</td><td>Đã duyệt nhưng Giáo đoàn chưa được nhận</td><td>Liên hệ Ban Thư ký</td></tr>
+    <tr><td>Hoàn thành</td><td>Đạt tỷ lệ tham dự</td><td>Bấm <b>Tải giấy chứng nhận</b></td></tr>
+    <tr><td>Chưa đạt</td><td>Chưa đủ tỷ lệ tham dự</td><td>Không có chứng nhận</td></tr>
+  </table>
+
+  <h3>C. Ngày khoá tu</h3>
+  <p>Mở thẻ điện tử trên điện thoại (hoặc dùng thẻ giấy do Ban Thư ký in) và đưa mã QR cho nhân sự quét ở mỗi buổi.</p>
+
+  <h3>D. Kiểm tra chứng nhận</h3>
+  <p>Quét QR trên giấy chứng nhận (hoặc mở <code>/cn/&lt;số hiệu&gt;</code>) để biết giấy có <b>Hợp lệ</b> hay không. Trang này không hiện SĐT, CCCD hay ngày sinh.</p>
+</section>
+
+<section id="hoi-dap">
+  <h2>6. Hỏi nhanh</h2>
+  <details><summary>Tôi duyệt nhầm một người, sửa được không?</summary>
+    Được, bằng nút <b>Đổi</b>, nhưng chỉ <b>trước khi Giáo đoàn gửi danh sách</b>. Sau khi gửi thì khoá, cho đến khi Hệ phái trả lại.</details>
+  <details><summary>Người không đủ giới phẩm hoặc hạ lạp có đăng ký được không?</summary>
+    Được. Hệ thống chỉ hiện cảnh báo cho Ban Thư ký, không chặn.</details>
+  <details><summary>Chốt danh sách rồi có sửa được không?</summary>
+    Không hoàn tác được. Sau chốt chỉ sửa được địa điểm, nội dung, các buổi chưa diễn ra, phân công điểm danh, cấu hình chứng nhận và số phòng.</details>
+  <details><summary>Thẻ QR bị mất hoặc lộ thì sao?</summary>
+    Thư ký bấm <b>Cấp lại thẻ</b>. Mã mới được tạo, mã cũ báo “không hợp lệ” khi quét.</details>
+  <details><summary>Một người không đến được nữa?</summary>
+    Thư ký bấm <b>Huỷ tham dự</b> kèm lý do. QR của họ hết hiệu lực, không tính vào tỷ lệ và không có chứng nhận.</details>
+  <details><summary>Quét QR báo “đã điểm danh” là sao?</summary>
+    Người đó đã được ghi có mặt ở buổi này. Mỗi người chỉ ghi một lần mỗi buổi.</details>
+  <details><summary>Quên mật khẩu hoặc cần cấp quyền điểm danh?</summary>
+    Liên hệ Admin Hệ phái. Quyền Ban Kiểm soát được cấp ở màn phân quyền, rồi Thư ký thêm email đó vào mục Phân công điểm danh của khoá tu.</details>
+</section>
+
+<footer>Tài liệu soạn theo đặc tả “Quản lý khoá tu”. Tên nút có thể khác đôi chút tuỳ giao diện.</footer>
+</main>
+</body>
+</html>
