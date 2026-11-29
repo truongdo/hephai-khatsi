@@ -135,6 +135,9 @@ function createMemoryRetreatStore(): RetreatStore & { retreats: Map<string, Retr
     async delete(id: string) {
       retreats.delete(id)
     },
+    async deleteMany(ids: string[]) {
+      for (const id of ids) retreats.delete(id)
+    },
     async listSessions(retreatId) {
       return sessions.get(retreatId) ?? []
     },

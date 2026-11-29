@@ -7,6 +7,7 @@ import {
   canUpdateRetreat,
   canViewRetreat,
 } from '#/domain/authz/retreats'
+import { DATA_API_MAX_IDS as MAX_IDS } from '#/domain/dataApiLimits'
 import { DomainError } from '#/domain/errors'
 import { isoToGmt7Date } from '#/domain/gmt7Date'
 import { normalizeEmail } from '#/domain/gmail'
@@ -67,6 +68,7 @@ import { retreatStaffFromRow, type RetreatStaffRow } from '../rows/retreatStaff'
 import {
   chunk,
   conflictGuard,
+  deleteVersionedRowsStatements,
   deleteVersionedStatement,
   insertNewStatement,
   MAX_BOUND_PARAMS,
@@ -74,6 +76,7 @@ import {
   placeholders,
   runBatch,
   selectAll,
+  selectByIds,
   selectFirst,
   updateVersionedStatement,
   VERSIONED_IDS_PER_STATEMENT,
@@ -254,6 +257,20 @@ async function deleteRetreat(ctx: DataContext, input: { id: string }): Promise<{
   ])
   ctx.files.deleteLater(
     droppedFiles(retreatCertificateFilePaths(stored.retreat.certificate), [], retreatFolder(input.id)),
+  )
+  return { ok: true }
+}
+
+/** All or nothing: one retreat the caller cannot delete (not a draft, other org unit) refuses the lot. */
+async function deleteMany(ctx: DataContext, input: { ids: string[] }): Promise<{ ok: true }> {
+  const rows = await selectByIds<Versioned<RetreatRow>>(ctx.db, 'retreats', input.ids)
+  const retreats = rows.map(retreatFromRow)
+  for (const retreat of retreats) authorize(canDeleteRetreat(ctx.caller, retreat))
+  await runBatch(ctx.db, deleteVersionedRowsStatements(ctx.db, 'retreats', rows))
+  ctx.files.deleteLater(
+    retreats.flatMap((retreat) =>
+      droppedFiles(retreatCertificateFilePaths(retreat.certificate), [], retreatFolder(retreat.id)),
+    ),
   )
   return { ok: true }
 }
@@ -693,6 +710,10 @@ export const retreatRoutes: Record<string, DataRoute> = {
     setStatus,
   ),
   'retreats/delete': route((body) => ({ id: stringField(body, 'id') }), deleteRetreat),
+  'retreats/delete-many': route(
+    (body) => ({ ids: stringArrayField(body, 'ids', MAX_IDS) }),
+    deleteMany,
+  ),
   'retreat-sessions/list': route((body) => ({ retreatId: stringField(body, 'retreatId') }), listSessions),
   'retreat-sessions/save': route(
     (body) => ({ retreatId: stringField(body, 'retreatId'), sessions: parseSessions(body) }),

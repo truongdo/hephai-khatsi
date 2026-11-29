@@ -59,7 +59,7 @@ const hePhaiRetreat: RetreatAdminListItem = {
 
 let retreatItems = [draftRetreat, openRetreat]
 
-const deleteRetreatMock = vi.fn()
+const deleteRetreatsMock = vi.fn()
 
 const listQueryFor = (filters: unknown) => ({
   queryKey: ['admin', 'retreats', filters as object],
@@ -132,8 +132,8 @@ vi.mock('#/query/adminQueries', () => ({
   }),
 }))
 
-vi.mock('#/use-cases/deleteRetreat', () => ({
-  deleteRetreat: (...args: unknown[]) => deleteRetreatMock(...args),
+vi.mock('#/use-cases/deleteRetreats', () => ({
+  deleteRetreats: (...args: unknown[]) => deleteRetreatsMock(...args),
 }))
 
 beforeAll(() => {
@@ -170,8 +170,8 @@ beforeEach(() => {
   retreatItems = [draftRetreat, openRetreat]
   retreatsQueryMock.mockReset()
   retreatsQueryMock.mockImplementation(listQueryFor)
-  deleteRetreatMock.mockReset()
-  deleteRetreatMock.mockResolvedValue(undefined)
+  deleteRetreatsMock.mockReset()
+  deleteRetreatsMock.mockResolvedValue(undefined)
 })
 
 function renderList() {
@@ -246,13 +246,31 @@ describe('RetreatsListPage', () => {
     )
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Xóa' }))
-    expect(deleteRetreatMock).toHaveBeenCalledWith(
+    expect(deleteRetreatsMock).toHaveBeenCalledWith(
       { role: 'giao_doan_admin', orgUnitId: 'gd-i' },
-      'r1',
+      ['r1'],
     )
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: ['admin', 'retreats'],
     })
+  })
+
+  it('bulk deletes the selected draft retreats and offers no checkbox on other rows', async () => {
+    retreatItems = [draftRetreat, { ...draftRetreat, id: 'r4', name: 'Khóa tu đông' }, openRetreat]
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByText('Khóa tu mùa hè')
+    expect(screen.queryByRole('checkbox', { name: 'Khóa tu thu' })).toBeNull()
+    await user.click(screen.getByRole('checkbox', { name: 'Khóa tu mùa hè' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Khóa tu đông' }))
+    expect(screen.getByText(m.admin_bulk_selected({ count: 2 }))).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: m.admin_bulk_delete() }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Xóa' }))
+    expect(deleteRetreatsMock).toHaveBeenCalledWith(
+      { role: 'giao_doan_admin', orgUnitId: 'gd-i' },
+      ['r1', 'r4'],
+    )
   })
 
   it('shows level, loại and registration counts per row', async () => {

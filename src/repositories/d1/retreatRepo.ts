@@ -16,6 +16,9 @@ export function createD1RetreatRepo(api: DataApiClient = dataApi): RetreatStore 
     async delete(id) {
       await api.post('retreats/delete', { id })
     },
+    async deleteMany(ids) {
+      await api.post('retreats/delete-many', { ids })
+    },
     listSessions: (retreatId) => api.post('retreat-sessions/list', { retreatId }),
     saveSessions: ({ retreatId, sessions }) =>
       api.post('retreat-sessions/save', { retreatId, sessions }),

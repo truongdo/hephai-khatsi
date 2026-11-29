@@ -1,6 +1,7 @@
 import {
   Badge,
   Button,
+  Checkbox,
   Group,
   Select,
   Stack,
@@ -29,7 +30,8 @@ import type {
   ListRetreatsAdminInput,
   RetreatAdminListItem,
 } from '#/repositories/adminListTypes'
-import { deleteRetreat } from '#/use-cases/deleteRetreat'
+import { useAdminListSelection } from '#/components/admin/useAdminListSelection'
+import { deleteRetreats } from '#/use-cases/deleteRetreats'
 import { RetreatStatusBadge } from './retreat/RetreatStatusBadge'
 import {
   formatDateRange,
@@ -88,7 +90,7 @@ export function RetreatsListPage() {
   const [allItems, setAllItems] = useState<RetreatAdminListItem[]>([])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
   const lastAppendedKeyRef = useRef<string | null>(null)
-  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
+  const [pendingDeleteIds, setPendingDeleteIds] = useState<string[] | null>(null)
 
   const claims =
     claim.status === 'admin'
@@ -164,13 +166,19 @@ export function RetreatsListPage() {
   const isLoading = retreats.isPending && allItems.length === 0
   const todayGmt7 = isoToGmt7Date(new Date().toISOString())
 
+  const deletableIds = allItems
+    .filter((retreat) => retreat.status === 'draft')
+    .map((retreat) => retreat.id)
+  const selection = useAdminListSelection(deletableIds)
+
   const deleteMutation = useMutation({
-    mutationFn: async (retreatId: string) => {
+    mutationFn: async (retreatIds: string[]) => {
       if (!claims) throw new Error('Not signed in as admin')
-      await deleteRetreat(claims, retreatId)
+      await deleteRetreats(claims, retreatIds)
     },
     onSuccess: async () => {
-      setPendingDeleteId(null)
+      setPendingDeleteIds(null)
+      selection.clear()
       setCursor(undefined)
       setAllItems([])
       setNextCursor(null)
@@ -180,7 +188,7 @@ export function RetreatsListPage() {
       })
     },
     onError: () => {
-      setPendingDeleteId(null)
+      setPendingDeleteIds(null)
       void queryClient.invalidateQueries({
         queryKey: [...adminKeys.all, 'retreats'],
       })
@@ -243,6 +251,18 @@ export function RetreatsListPage() {
         />
       </Group>
 
+      {selection.selectedCount > 0 && (
+        <Group wrap="wrap">
+          <Text>{m.admin_bulk_selected({ count: selection.selectedCount })}</Text>
+          <Button
+            color="red"
+            onClick={() => setPendingDeleteIds([...selection.selectedIds])}
+          >
+            {m.admin_bulk_delete()}
+          </Button>
+        </Group>
+      )}
+
       {deleteMutation.error && (
         <Text c="red" size="sm" role="alert">
           {deleteMutation.error.message}
@@ -261,6 +281,17 @@ export function RetreatsListPage() {
           >
             <Table.Thead>
               <Table.Tr>
+                <Table.Th w={40}>
+                  <Checkbox
+                    checked={selection.allLoadedSelected}
+                    indeterminate={selection.someSelected}
+                    disabled={deletableIds.length === 0}
+                    onChange={selection.toggleAllLoaded}
+                    aria-label={m.admin_bulk_selected({
+                      count: selection.selectedCount,
+                    })}
+                  />
+                </Table.Th>
                 <Table.Th>{m.admin_retreats_col_name()}</Table.Th>
                 <Table.Th>{m.retreat_form_col_level_loai()}</Table.Th>
                 <Table.Th>{m.admin_retreats_col_course_dates()}</Table.Th>
@@ -273,6 +304,15 @@ export function RetreatsListPage() {
             <Table.Tbody>
               {allItems.map((retreat) => (
                 <Table.Tr key={retreat.id}>
+                  <Table.Td>
+                    {retreat.status === 'draft' && (
+                      <Checkbox
+                        checked={selection.selectedIds.has(retreat.id)}
+                        onChange={() => selection.toggle(retreat.id)}
+                        aria-label={retreat.name}
+                      />
+                    )}
+                  </Table.Td>
                   <Table.Td>
                     <TextLink
                       to="/admin/retreats/$id/registrations"
@@ -328,7 +368,7 @@ export function RetreatsListPage() {
                         color="red"
                         size="compact-sm"
                         aria-label={`${m.admin_retreats_delete()} ${retreat.name}`}
-                        onClick={() => setPendingDeleteId(retreat.id)}
+                        onClick={() => setPendingDeleteIds([retreat.id])}
                       >
                         {m.admin_retreats_delete()}
                       </Button>
@@ -349,12 +389,12 @@ export function RetreatsListPage() {
       )}
 
       <AdminConfirmDeleteModal
-        opened={pendingDeleteId !== null}
-        count={1}
+        opened={pendingDeleteIds !== null}
+        count={pendingDeleteIds?.length ?? 0}
         loading={deleteMutation.isPending}
-        onCancel={() => setPendingDeleteId(null)}
+        onCancel={() => setPendingDeleteIds(null)}
         onConfirm={() => {
-          if (pendingDeleteId) deleteMutation.mutate(pendingDeleteId)
+          if (pendingDeleteIds) deleteMutation.mutate(pendingDeleteIds)
         }}
       />
     </Stack>
