@@ -8,7 +8,11 @@ export function isPublicAuthPath(pathname: string): boolean {
   return (
     pathname === '/login' ||
     pathname.startsWith('/f/') ||
-    pathname.startsWith('/r/')
+    pathname.startsWith('/r/') ||
+    // Member retreat portal and certificate lookup (member session, no Firebase user).
+    pathname === '/k' ||
+    pathname.startsWith('/k/') ||
+    pathname.startsWith('/cn/')
   )
 }
 

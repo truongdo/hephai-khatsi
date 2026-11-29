@@ -49,4 +49,16 @@ describe('toRetreatCardPdfViewModel', () => {
     expect(view.photoPath).toBe('members/m1/photo.jpg')
     expect(view.danhXungPhapDanh).toContain('Tinh Tue')
   })
+
+  it('shows stored ISO instants as GMT+7 calendar days', () => {
+    const view = toRetreatCardPdfViewModel(
+      {
+        ...retreat,
+        thoiGianBatDau: '2026-11-28T17:00:00.000Z',
+        thoiGianKetThuc: '2026-12-01T16:59:59.000Z',
+      },
+      attendee,
+    )
+    expect(view.dateRange).toBe('29/11/2026 – 01/12/2026')
+  })
 })

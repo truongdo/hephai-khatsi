@@ -400,4 +400,50 @@ describe('createTypesenseClient', () => {
       )
     })
   })
+
+  describe('TYPESENSE_COLLECTION_PREFIX', () => {
+    it('prefixes every collection name sent to the server', async () => {
+      const requests: Array<{ url: string; method: string; body?: string }> = []
+      mockFetch((url, init) => {
+        const method = init?.method ?? 'GET'
+        requests.push({ url, method, body: init?.body as string | undefined })
+        if (url.endsWith('/multi_search')) {
+          return new Response(JSON.stringify({ results: [{ hits: [] }, { hits: [] }] }))
+        }
+        if (method === 'GET') return new Response('{}', { status: 404 })
+        return new Response('{"success":true}', { status: 200 })
+      })
+
+      const { createTypesenseClient } = await import('./typesenseClient')
+      const client = createTypesenseClient({
+        TYPESENSE_API_KEY: API_KEY,
+        TYPESENSE_HOST: HOST,
+        TYPESENSE_COLLECTION_PREFIX: 'staging_',
+      })
+      await client.ensureCollections()
+      await client.recreateCollections()
+      await client.upsert(TYPESENSE_MEMBERS_COLLECTION, sampleMember)
+      await client.importDocuments(TYPESENSE_TEMPLES_COLLECTION, [sampleTemple])
+      await client.deleteDocument(TYPESENSE_MEMBERS_COLLECTION, 'm1')
+      await client.multiSearch({ q: 'phap', perPage: 8 })
+
+      const names = new Set<string>()
+      for (const request of requests) {
+        const inUrl = /\/collections\/([^/?]+)/.exec(request.url)?.[1]
+        if (inUrl) names.add(inUrl)
+        if (request.url === `${HOST}/collections` && request.body) {
+          names.add((JSON.parse(request.body) as { name: string }).name)
+        }
+        if (request.url.endsWith('/multi_search') && request.body) {
+          const body = JSON.parse(request.body) as { searches: Array<{ collection: string }> }
+          for (const search of body.searches) names.add(search.collection)
+        }
+      }
+      expect([...names].sort()).toEqual([
+        `staging_${TYPESENSE_MEMBERS_COLLECTION}`,
+        `staging_${TYPESENSE_TEMPLES_COLLECTION}`,
+      ])
+      expect(requests.length).toBeGreaterThanOrEqual(10)
+    })
+  })
 })

@@ -14,7 +14,7 @@ import { retreatDisplayStatus } from '#/domain/retreatLifecycle'
 import { retreatQuery } from '#/query/adminQueries'
 import { RetreatActionsPanel } from '../orgList/RetreatActionsPanel'
 import { RetreatDetailHeader } from './RetreatDetailHeader'
-import { RetreatDetailTabs } from './RetreatDetailTabs'
+import { RetreatDetailTabs } from './RetreatDetailTabs.tsx'
 import { visibleRetreatTabs } from './retreatDetailTabs'
 import { RetreatLifecycleBar } from './RetreatLifecycleBar'
 

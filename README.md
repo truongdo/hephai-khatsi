@@ -160,6 +160,25 @@ pnpm db:migrate:remote   # only when migrations/ has new files
 pnpm run deploy
 ```
 
+### Staging
+
+A second Worker, `hephai-khatsi-staging` (`env.staging` in `wrangler.jsonc`), runs at
+`https://hephai-khatsi-staging.khatsihephai.workers.dev` with its own D1 (`hephai-khatsi-staging`), the
+`dev-photos` R2 bucket, the `hephaikhatsi-dev` Firebase project and `staging_`-prefixed Typesense
+collections (`TYPESENSE_COLLECTION_PREFIX`; the Typesense server is shared with production).
+
+```bash
+pnpm db:migrate:staging  # only when migrations/ has new files
+pnpm deploy:staging      # vite build --mode staging (reads .env.staging, gitignored) + wrangler deploy --env staging
+```
+
+- Secrets: `pnpm exec wrangler secret put <NAME> --env staging` (`FIREBASE_SERVICE_ACCOUNT_JSON` of the dev
+  project, `TYPESENSE_API_KEY`, `TYPESENSE_HOST`).
+- Refresh the data from production (replaces nothing by itself: drop the staging tables or recreate the
+  database first): `wrangler d1 export hephai-khatsi --remote --output dump.sql`, then
+  `wrangler d1 execute hephai-khatsi-staging --remote --env staging --file dump.sql`; delete the dump
+  (personal data) and run the search reindex from the admin UI.
+
 ## Routing
 
 This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.

@@ -18,9 +18,11 @@
     "cy:run": "cypress run",
     "test:e2e": "start-server-and-test dev http://localhost:3000 cy:run",
     "deploy": "pnpm run build && wrangler deploy",
+    "deploy:staging": "vite build --mode staging && wrangler deploy --env staging",
     "db:migrate:local": "wrangler d1 migrations apply hephai-khatsi --local",
     "db:migrate:remote": "wrangler d1 migrations apply hephai-khatsi --remote",
     "db:migrate:preview": "wrangler d1 migrations apply hephai-khatsi --remote --preview",
+    "db:migrate:staging": "wrangler d1 migrations apply hephai-khatsi-staging --remote --env staging",
     "db:seed-sql:org-units": "tsx scripts/generate-d1-org-unit-seed.ts",
     "split:city-wards": "tsx scripts/split-city-wards.ts"
   },

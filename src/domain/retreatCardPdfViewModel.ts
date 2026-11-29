@@ -1,4 +1,5 @@
 import { rankLabel } from '#/components/filler/fillerFormOptions'
+import { isoToGmt7Date } from './gmt7Date'
 import type { RetreatCardAttendee, RetreatCardListMeta } from './retreatCard'
 
 /** Fields drawn on one PDF / electronic attendance card (R34). */
@@ -16,10 +17,13 @@ export type RetreatCardPdfViewModel = {
 
 function formatDateRange(start: string, end: string): string {
   const fmt = (value: string) => {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim())
+    const trimmed = value.trim()
+    // The retreat stores ISO instants; the card shows the GMT+7 calendar day.
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : isoToGmt7Date(trimmed)
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
     if (!match) return value
-    const [, year, month, day] = match
-    return `${day}/${month}/${year}`
+    const [, year, month, date] = match
+    return `${date}/${month}/${year}`
   }
   if (!start && !end) return ''
   if (start === end || !end) return fmt(start)

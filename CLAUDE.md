@@ -28,11 +28,14 @@ pnpm run deploy          # build + wrangler deploy (Worker + static assets + R2 
 pnpm db:migrate:local    # apply migrations/*.sql to the local D1 (wrangler dev)
 pnpm db:migrate:remote   # apply them to the production D1
 pnpm db:migrate:preview  # apply them to hephai-khatsi-preview (the binding's preview_database_id)
+pnpm deploy:staging      # build with .env.staging + wrangler deploy --env staging (Worker hephai-khatsi-staging)
+pnpm db:migrate:staging  # apply them to the staging D1 (hephai-khatsi-staging)
 ```
 
 - `pnpm test` runs `paraglide` first; if running vitest directly and `src/paraglide` is stale after editing `messages/vi.json`, run `pnpm paraglide`.
 - Vitest has three projects (`vitest.config.ts`): `*.test.ts` run in **node**, `*.test.tsx` run in **jsdom** with `src/test/setup.ts`, and `src/worker/**/*.d1.test.ts` run in **workerd** (`@cloudflare/vitest-plugin`) against a local D1 with `migrations/` applied, fresh per test file (use `clearData` from `src/worker/dataApi/test/db.ts` in `beforeEach`). A `.ts` test that needs DOM/`window` must be added to the `domUnitTests` list in `vitest.config.ts`.
 - New migrations are applied with `pnpm db:migrate:remote` before deploying code that needs them (`pnpm run deploy` does not migrate).
+- Staging is `env.staging` in `wrangler.jsonc`: its own D1, the `dev-photos` bucket, the `hephaikhatsi-dev` Firebase project and `staging_`-prefixed Typesense collections (see "Staging" in `README.md`).
 - Admin custom claims are set via `scripts/set-he-phai-admin.mjs` (see `README.md`).
 - The data moved from Firestore to D1 (`docs/superpowers/plans/2026-10-30-firestore-to-d1-migration.md`). The Firestore database is kept read-only (frozen rules deployed at the cutover) as a backup until it is deleted; nothing in the app reads it.
 
