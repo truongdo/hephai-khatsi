@@ -33,6 +33,7 @@ export type RetreatStore = {
   getById(id: string): Promise<Retreat | null>
   list(input: ListRetreatsAdminInput): Promise<AdminListPage<RetreatAdminListItem>>
   delete(id: string): Promise<void>
+  deleteMany(ids: string[]): Promise<void>
   listSessions(retreatId: string): Promise<RetreatSession[]>
   saveSessions(input: SaveRetreatSessionsInput): Promise<RetreatSession[]>
   listStaff(retreatId: string): Promise<RetreatStaffMember[]>

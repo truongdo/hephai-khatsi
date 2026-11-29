@@ -513,6 +513,40 @@ describe('retreats/delete', () => {
   })
 })
 
+describe('retreats/delete-many', () => {
+  it('deletes several drafts and their certificate images', async () => {
+    await seedRetreats(
+      retreatDraft({
+        certificate: { ...DEFAULT_RETREAT_CERTIFICATE, signatureImagePath: SIGNATURE },
+      }),
+      retreatDraft({ id: 'r2', code: 'c-r2' }),
+    )
+    await callData('retreats/delete-many', { ids: ['r1', 'r2'] }, gdAdmin)
+    expect(await callData('retreats/get', { id: 'r1' })).toBeNull()
+    expect(await callData('retreats/get', { id: 'r2' })).toBeNull()
+    expect(fileCalls).toEqual([{ action: 'delete', paths: [SIGNATURE] }])
+  })
+
+  it('deletes nothing when one retreat is not a draft or is in another org unit', async () => {
+    await seedRetreats(
+      retreatDraft(),
+      retreatDraft({ id: 'r2', code: 'c-r2', status: 'open' }),
+      retreatDraft({ id: 'r3', code: 'c-r3', orgUnitId: 'gd-ii' }),
+    )
+    await expectDomainError(callData('retreats/delete-many', { ids: ['r1', 'r2'] }, gdAdmin), 'FORBIDDEN')
+    await expectDomainError(callData('retreats/delete-many', { ids: ['r1', 'r3'] }, gdAdmin), 'FORBIDDEN')
+    expect(await versionOf('r1')).toBe(1)
+  })
+
+  it('refuses anon and kiểm soát, and rejects a missing ids list', async () => {
+    await seedRetreats(retreatDraft())
+    for (const caller of [anon, kiemSoat]) {
+      await expectDomainError(callData('retreats/delete-many', { ids: ['r1'] }, caller), 'FORBIDDEN')
+    }
+    await expectDomainError(callData('retreats/delete-many', {}, gdAdmin), 'INVALID_INPUT')
+  })
+})
+
 describe('retreats/list', () => {
   const day = (n: number) => `2026-08-0${n}T00:00:00.000Z`
 

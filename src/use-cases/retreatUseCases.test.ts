@@ -24,6 +24,7 @@ import { updateRetreat } from './updateRetreat'
 import { openRetreat } from './openRetreat'
 import { closeRetreat } from './closeRetreat'
 import { deleteRetreat } from './deleteRetreat'
+import { deleteRetreats } from './deleteRetreats'
 
 const validFields = (): RetreatWritableFields => ({
   name: 'Khóa tu hè',
@@ -137,6 +138,9 @@ function createMemoryRetreatStore(): RetreatStore & { retreats: Map<string, Retr
     },
     async list(input: ListRetreatsAdminInput) {
       return listInMemory(retreats.values(), input)
+    },
+    async deleteMany(ids: string[]) {
+      for (const id of ids) retreats.delete(id)
     },
     async delete(id: string) {
       retreats.delete(id)
@@ -252,6 +256,20 @@ describe('retreat use-cases', () => {
 
     await deleteRetreat(claims, draft.id, store)
     expect(await store.getById(draft.id)).toBeNull()
+  })
+
+  it('bulk deletes retreats and refuses a caller who cannot manage retreats', async () => {
+    const store = createMemoryRetreatStore()
+    const claims: AuthClaims = { role: 'he_phai_admin', orgUnitId: null }
+    const first = await createRetreat(claims, { orgUnitId: 'gd-i', createdBy: 'admin-1', fields: validFields() }, store)
+    const second = await createRetreat(claims, { orgUnitId: 'gd-i', createdBy: 'admin-1', fields: validFields() }, store)
+
+    await expect(deleteRetreats({ role: 'kiem_soat', orgUnitId: null }, [first.id], store)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    })
+    await deleteRetreats(claims, [first.id, second.id], store)
+    expect(await store.getById(first.id)).toBeNull()
+    expect(await store.getById(second.id)).toBeNull()
   })
 
   it('rejects open, close, and delete when status is invalid', async () => {
